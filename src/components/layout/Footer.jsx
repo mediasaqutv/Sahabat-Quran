@@ -1,0 +1,175 @@
+import {
+  Clock,
+  Facebook,
+  Instagram,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Youtube,
+} from 'lucide-react';
+import { TransitionLink as Link } from '@/components/common/TransitionLink';
+import Container from '@/components/common/Container';
+import { NAV_LINKS } from '@/data/navigation';
+import { CONTACT_INFO, getWhatsAppUrl } from '@/data/contact';
+import logoSaqu from '@/assets/images/logo-saqu.jpg';
+
+const SOCIAL_ICONS = {
+  Instagram,
+  YouTube: Youtube,
+  Facebook,
+};
+
+export default function Footer() {
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className="border-t border-[#D0B566]/40 bg-gradient-to-br from-[#235B29] via-[#37853F] to-[#4FC359] text-white">
+      <Container className="py-14 sm:py-16">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Brand & Social Media */}
+          <div className="lg:col-span-4">
+            <Link to="/" className="inline-flex items-center gap-4">
+              <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/85 bg-white p-0.5 shadow-lg shadow-black/20">
+                <img
+                  src={logoSaqu}
+                  alt="Logo Sahabat Qur'an"
+                  className="h-full w-full rounded-full object-cover"
+                />
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white">
+                Sahabat Qur&apos;an
+              </span>
+            </Link>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/85">
+              Lembaga pendidikan Al-Qur’an dan kesetaraan yang menaungi Tahsin
+              Anak-Anak &amp; Dewasa, Pesantren Tahfizh, serta PKBM Paket A, B,
+              dan C.
+            </p>
+
+            <div className="mt-6">
+              <p className="text-[11px] font-bold tracking-[0.2em] text-[#D0B566] uppercase">
+                Media Sosial
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                {CONTACT_INFO.socials.map((social) => {
+                  const Icon = SOCIAL_ICONS[social.name] || Instagram;
+                  return (
+                    <a
+                      key={social.name}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.name}
+                      title={`${social.name} (${social.handle})`}
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#D0B566] hover:bg-[#D0B566] hover:text-[#1D3B1F]"
+                    >
+                      <Icon size={17} />
+                    </a>
+                  );
+                })}
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp"
+                  title={`WhatsApp (${CONTACT_INFO.whatsappDisplay})`}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#D0B566] hover:bg-[#D0B566] hover:text-[#1D3B1F]"
+                >
+                  <MessageCircle size={17} />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Lokasi */}
+          <div className="lg:col-span-3">
+            <h3 className="text-xs font-bold tracking-[0.2em] text-[#D0B566] uppercase">
+              Lokasi
+            </h3>
+            <div className="mt-4 flex items-start gap-3 text-sm leading-relaxed text-white/90">
+              <MapPin
+                size={18}
+                className="mt-0.5 shrink-0 text-[#D0B566]"
+              />
+              <p>{CONTACT_INFO.address}</p>
+            </div>
+          </div>
+
+          {/* Kontak */}
+          <div className="lg:col-span-3">
+            <h3 className="text-xs font-bold tracking-[0.2em] text-[#D0B566] uppercase">
+              Kontak
+            </h3>
+            <ul className="mt-4 space-y-3 text-sm text-white/90">
+              <li>
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-3 transition-colors hover:text-[#D0B566]"
+                >
+                  <MessageCircle
+                    size={17}
+                    className="shrink-0 text-[#D0B566]"
+                  />
+                  <span>{CONTACT_INFO.whatsappDisplay}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${CONTACT_INFO.email}`}
+                  className="inline-flex items-center gap-3 transition-colors hover:text-[#D0B566]"
+                >
+                  <Mail size={17} className="shrink-0 text-[#D0B566]" />
+                  <span>{CONTACT_INFO.email}</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Jam Layanan */}
+          <div className="lg:col-span-2">
+            <h3 className="text-xs font-bold tracking-[0.2em] text-[#D0B566] uppercase">
+              Jam Layanan
+            </h3>
+            <div className="mt-4 space-y-2.5 text-sm text-white/90">
+              {CONTACT_INFO.hoursDetail.map((item) => (
+                <div key={item.day} className="flex items-start gap-2.5">
+                  <Clock
+                    size={15}
+                    className="mt-1 shrink-0 text-[#D0B566]"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      {item.day}
+                    </p>
+                    <p className="text-xs text-white/80">{item.time}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-6 sm:flex-row">
+          <p className="text-xs text-white/80">
+            &copy; {year} Sahabat Qur&apos;an. All rights reserved.
+          </p>
+
+          <nav className="flex flex-wrap items-center justify-center gap-6 text-xs font-medium text-white/85">
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="transition-colors hover:text-[#D0B566]"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </Container>
+    </footer>
+  );
+}

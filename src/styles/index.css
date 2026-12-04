@@ -1,0 +1,286 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+
+  /* Warna Dasar: #37853F -> #4FC359 */
+  --color-brand-dark: #25612b;
+  --color-brand-base: #37853f;
+  --color-brand-light: #4fc359;
+  --color-brand-soft: #eef8ef;
+  --color-brand-border: #d5ebd7;
+
+  /* Warna Kedua: #FFFFFF */
+  --color-surface: #ffffff;
+
+  /* Warna Ketiga (Aksen): #D0B566 */
+  --color-gold: #d0b566;
+  --color-gold-dark: #b39644;
+  --color-gold-light: #e5d296;
+  --color-gold-soft: #fbf7ec;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+    color: #1e293b;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+.bg-brand-gradient {
+  background-image: linear-gradient(135deg, #37853f 0%, #4fc359 100%);
+}
+
+.bg-brand-gradient-deep {
+  background-image: linear-gradient(135deg, #25612b 0%, #37853f 55%, #4fc359 100%);
+}
+
+.text-brand-gradient {
+  background-image: linear-gradient(135deg, #37853f 0%, #4fc359 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.parallax-gpu {
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Soft radial feather mask for realistic volumetric cloud banks */
+.cloud-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse 68% 64% at 50% 50%,
+    #000 38%,
+    rgba(0, 0, 0, 0.72) 62%,
+    transparent 96%
+  );
+  mask-image: radial-gradient(
+    ellipse 68% 64% at 50% 50%,
+    #000 38%,
+    rgba(0, 0, 0, 0.72) 62%,
+    transparent 96%
+  );
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Volumetric cloud transition keyframes */
+@keyframes cloud-core-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4%, 0) scale(0.86);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.12);
+    filter: blur(2px);
+  }
+}
+
+@keyframes cloud-core-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.12);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -4%, 0) scale(1.52);
+    filter: blur(16px);
+  }
+}
+
+@keyframes cloud-left-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-42%, 8%, 0) scale(0.95);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translate3d(-8%, 0, 0) scale(1.15);
+  }
+}
+
+@keyframes cloud-left-out {
+  0% {
+    opacity: 0.96;
+    transform: translate3d(-8%, 0, 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-52%, -6%, 0) scale(1.42);
+  }
+}
+
+@keyframes cloud-right-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(42%, -6%, 0) scale(0.95);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translate3d(8%, 0, 0) scale(1.15);
+  }
+}
+
+@keyframes cloud-right-out {
+  0% {
+    opacity: 0.96;
+    transform: translate3d(8%, 0, 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(52%, 6%, 0) scale(1.42);
+  }
+}
+
+@keyframes cloud-bottom-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 38%, 0) scale(1);
+  }
+  100% {
+    opacity: 0.98;
+    transform: translate3d(0, 4%, 0) scale(1.18);
+  }
+}
+
+@keyframes cloud-bottom-out {
+  0% {
+    opacity: 0.98;
+    transform: translate3d(0, 4%, 0) scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 45%, 0) scale(1.48);
+  }
+}
+
+@keyframes cloud-veil-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes cloud-veil-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes page-settle-in {
+  0% {
+    opacity: 0.4;
+    transform: scale(1.025);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes hero-slide-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 5s ease-in-out infinite;
+}
+
+.animate-cloud-core-in {
+  animation: cloud-core-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cloud-core-out {
+  animation: cloud-core-out 540ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.animate-cloud-left-in {
+  animation: cloud-left-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cloud-left-out {
+  animation: cloud-left-out 520ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.animate-cloud-right-in {
+  animation: cloud-right-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cloud-right-out {
+  animation: cloud-right-out 520ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.animate-cloud-bottom-in {
+  animation: cloud-bottom-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cloud-bottom-out {
+  animation: cloud-bottom-out 520ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.animate-cloud-veil-in {
+  animation: cloud-veil-in 380ms ease-out forwards;
+}
+
+.animate-cloud-veil-out {
+  animation: cloud-veil-out 520ms ease-in forwards;
+}
+
+.animate-page-enter {
+  animation: page-settle-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-slide-progress {
+  animation: hero-slide-progress 4200ms linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-float-slow,
+  .animate-cloud-core-in,
+  .animate-cloud-core-out,
+  .animate-cloud-left-in,
+  .animate-cloud-left-out,
+  .animate-cloud-right-in,
+  .animate-cloud-right-out,
+  .animate-cloud-bottom-in,
+  .animate-cloud-bottom-out,
+  .animate-cloud-veil-in,
+  .animate-cloud-veil-out,
+  .animate-page-enter {
+    animation: none;
+  }
+}
