@@ -63,3 +63,58 @@ export const GALLERY_ITEMS = [
     image: showcaseBg,
   },
 ];
+
+/**
+ * Isi properti `youtubeUrl` dengan link YouTube asli
+ * (contoh: "https://youtu.be/VIDEO_ID" atau "https://www.youtube.com/watch?v=VIDEO_ID")
+ * agar video langsung bisa diputar di halaman Gallery.
+ */
+export const GALLERY_VIDEOS = [
+  {
+    id: 'vid-profil-tahsin',
+    category: 'Tahsin',
+    title: 'Suasana Pembelajaran Tahsin Anak-Anak & Dewasa',
+    description:
+      'Cuplikan kegiatan talaqqi, perbaikan makharijul huruf, dan pembiasaan tilawah bersama pengajar Sahabat Qur’an.',
+    duration: '03:45',
+    youtubeUrl: '',
+    thumbnail: galleryTahsin,
+  },
+  {
+    id: 'vid-pesantren-tahfizh',
+    category: 'Pesantren Tahfizh',
+    title: 'Keseharian Santri & Halaqah Pesantren Tahfizh',
+    description:
+      'Melihat lebih dekat kegiatan setoran hafalan, muraja’ah harian, serta pembinaan adab di lingkungan pesantren.',
+    duration: '05:12',
+    youtubeUrl: '',
+    thumbnail: galleryTahfizh,
+  },
+  {
+    id: 'vid-pkbm-kesetaraan',
+    category: 'PKBM Paket A, B & C',
+    title: 'Mengenal Program Pendidikan Kesetaraan PKBM',
+    description:
+      'Penjelasan kurikulum terpadu Paket A, B, dan C yang mendukung santri tahfizh dan masyarakat umum.',
+    duration: '04:20',
+    youtubeUrl: '',
+    thumbnail: galleryPkbm,
+  },
+];
+
+export function extractYouTubeId(url = '') {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+  ];
+
+  for (const pattern of patterns) {
+    const match = trimmed.match(pattern);
+    if (match?.[1]) return match[1];
+  }
+
+  return '';
+}

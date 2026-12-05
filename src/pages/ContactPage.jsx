@@ -68,9 +68,19 @@ export default function ContactPage() {
                   </span>
                   <span className="text-sm font-bold">Jam Layanan Admin</span>
                 </div>
-                <p className="mt-3 text-sm text-slate-600">
-                  {CONTACT_INFO.hours}
-                </p>
+                <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
+                  {CONTACT_INFO.hoursDetail.map((item) => (
+                    <li
+                      key={item.day}
+                      className="flex items-center justify-between gap-4"
+                    >
+                      <span className="font-medium text-slate-700">
+                        {item.day}
+                      </span>
+                      <span>{item.time}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               <div className="rounded-2xl border border-[#D5EBD7] bg-[#F7FBF7] p-6">
@@ -164,6 +174,45 @@ export default function ContactPage() {
               </div>
             </RevealOnScroll>
           </div>
+
+          {/* Peta Lokasi Google Maps */}
+          <RevealOnScroll delay={120} className="mt-14">
+            <div className="overflow-hidden rounded-3xl border border-[#D5EBD7] bg-white shadow-xl shadow-[#37853F]/8">
+              <div className="flex flex-col justify-between gap-4 border-b border-[#EEF8EF] p-6 sm:flex-row sm:items-center sm:px-8">
+                <div>
+                  <p className="text-[11px] font-bold tracking-[0.2em] text-[#B39644] uppercase">
+                    Peta Lokasi
+                  </p>
+                  <h2 className="mt-1 text-xl font-bold text-slate-900">
+                    Pesantren Sahabat Qur&apos;an Depok
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    {CONTACT_INFO.address}
+                  </p>
+                </div>
+                <a
+                  href={CONTACT_INFO.mapsLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#D5EBD7] bg-[#F7FBF7] px-4 py-2 text-xs font-semibold text-[#37853F] transition-colors hover:border-[#37853F] hover:bg-[#EEF8EF] sm:self-center"
+                >
+                  Buka di Google Maps
+                  <ArrowUpRight size={14} />
+                </a>
+              </div>
+
+              <div className="relative h-[360px] w-full bg-[#EEF8EF] sm:h-[440px]">
+                <iframe
+                  title="Peta Lokasi Pesantren Sahabat Qur'an Depok"
+                  src={CONTACT_INFO.mapsEmbedUrl}
+                  className="h-full w-full border-0"
+                  allowFullScreen=""
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            </div>
+          </RevealOnScroll>
         </Container>
       </section>
     </>

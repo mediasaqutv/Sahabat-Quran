@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Expand,
+  Play,
+  X,
+  Youtube,
+} from 'lucide-react';
 import Container from '@/components/common/Container';
 import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import CtaSection from '@/components/sections/CtaSection';
-import { GALLERY_CATEGORIES, GALLERY_ITEMS } from '@/data/galleryData';
+import {
+  extractYouTubeId,
+  GALLERY_CATEGORIES,
+  GALLERY_ITEMS,
+  GALLERY_VIDEOS,
+} from '@/data/galleryData';
+import { CONTACT_INFO } from '@/data/contact';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import pavilionBg from '@/assets/images/pavilion-bg.jpg';
 
@@ -14,6 +28,11 @@ export default function GalleryPage() {
   useDocumentTitle('Gallery');
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [playingVideoId, setPlayingVideoId] = useState(null);
+
+  const youtubeChannelUrl =
+    CONTACT_INFO.socials.find((item) => item.name === 'YouTube')?.href ||
+    'https://youtube.com';
 
   const filteredItems =
     activeCategory === 'Semua'
@@ -147,6 +166,127 @@ export default function GalleryPage() {
                 </figure>
               </RevealOnScroll>
             ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* Section Video YouTube */}
+      <section className="relative border-t border-[#D5EBD7] bg-gradient-to-b from-[#F7FBF7] via-white to-[#F7FBF7] py-20 sm:py-28">
+        <Container>
+          <RevealOnScroll>
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <p className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.2em] text-[#37853F] uppercase">
+                  <Youtube size={16} className="text-[#D0B566]" />
+                  Channel YouTube
+                </p>
+                <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+                  Galeri Video &amp; Dokumentasi YouTube
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+                  Saksikan video kegiatan belajar Tahsin, halaqah Pesantren
+                  Tahfizh, serta informasi program PKBM Paket A, B, dan C
+                  Sahabat Qur&apos;an.
+                </p>
+              </div>
+
+              <a
+                href={youtubeChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#D5EBD7] bg-white px-5 py-2.5 text-xs font-semibold text-[#37853F] shadow-xs transition-all hover:border-[#37853F] hover:bg-[#EEF8EF] md:self-auto"
+              >
+                <Youtube size={16} className="text-[#37853F]" />
+                Kunjungi YouTube Kami
+                <ArrowUpRight size={14} />
+              </a>
+            </div>
+          </RevealOnScroll>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {GALLERY_VIDEOS.map((video, idx) => {
+              const videoId = extractYouTubeId(video.youtubeUrl);
+              const isPlaying = Boolean(videoId) && playingVideoId === video.id;
+              const previewThumb = videoId
+                ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+                : video.thumbnail;
+
+              return (
+                <RevealOnScroll key={video.id} delay={idx * 90} className="h-full">
+                  <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/10">
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#153919]">
+                      {isPlaying ? (
+                        <iframe
+                          title={video.title}
+                          src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+                          className="h-full w-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : videoId ? (
+                        <button
+                          type="button"
+                          onClick={() => setPlayingVideoId(video.id)}
+                          aria-label={`Putar video ${video.title}`}
+                          className="relative block h-full w-full cursor-pointer focus:outline-none"
+                        >
+                          <img
+                            src={previewThumb}
+                            alt={video.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#163D1B]/80 via-black/20 to-transparent" />
+                          <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                            {video.category}
+                          </span>
+                          <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                            {video.duration}
+                          </span>
+                          <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
+                            <Play size={22} className="ml-0.5 fill-white" />
+                          </span>
+                        </button>
+                      ) : (
+                        <a
+                          href={youtubeChannelUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Buka video ${video.title} di YouTube`}
+                          className="relative block h-full w-full"
+                        >
+                          <img
+                            src={previewThumb}
+                            alt={video.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#163D1B]/85 via-black/25 to-transparent" />
+                          <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                            {video.category}
+                          </span>
+                          <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                            {video.duration}
+                          </span>
+                          <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
+                            <Play size={22} className="ml-0.5 fill-white" />
+                          </span>
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#37853F]">
+                        {video.title}
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {video.description}
+                      </p>
+                    </div>
+                  </article>
+                </RevealOnScroll>
+              );
+            })}
           </div>
         </Container>
       </section>

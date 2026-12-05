@@ -93,6 +93,17 @@ export default function Footer() {
               />
               <p>{CONTACT_INFO.address}</p>
             </div>
+            {/* Peta Lokasi */}
+            <div className="mt-4 overflow-hidden rounded-xl border border-white/25 bg-white/10 shadow-md">
+              <iframe
+                title="Peta Lokasi Pesantren Sahabat Qur'an"
+                src={CONTACT_INFO.mapsEmbedUrl}
+                className="h-32 w-full border-0"
+                allowFullScreen=""
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              /> 
+            </div>
           </div>
 
           {/* Kontak */}
