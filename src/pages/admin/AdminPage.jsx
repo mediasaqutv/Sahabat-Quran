@@ -184,9 +184,9 @@ export default function AdminPage() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar (diam/sticky di layar saat editor di-scroll) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col bg-gradient-to-b from-[#235B29] via-[#2F7236] to-[#37853F] text-white shadow-xl transition-all duration-300 lg:static ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 shrink-0 flex-col bg-gradient-to-b from-[#235B29] via-[#2F7236] to-[#37853F] text-white shadow-xl transition-all duration-300 lg:sticky lg:top-0 lg:h-screen ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${
           desktopSidebarOpen
@@ -231,7 +231,7 @@ export default function AdminPage() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3.5">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3.5">
           <p className="px-3 pb-2 text-[10px] font-bold tracking-[0.2em] text-white/60 uppercase">
             Kelola Halaman
           </p>
@@ -295,23 +295,17 @@ export default function AdminPage() {
             >
               <Menu size={18} />
             </button>
-            <button
-              type="button"
-              onClick={() => setDesktopSidebarOpen((prev) => !prev)}
-              title={
-                desktopSidebarOpen ? 'Sembunyikan menu' : 'Tampilkan menu'
-              }
-              aria-label={
-                desktopSidebarOpen ? 'Sembunyikan menu' : 'Tampilkan menu'
-              }
-              className="hidden rounded-xl border border-[#D5EBD7] p-2 text-[#37853F] transition-colors hover:bg-[#EEF8EF] lg:inline-flex cursor-pointer"
-            >
-              {desktopSidebarOpen ? (
-                <PanelLeftClose size={18} />
-              ) : (
+            {!desktopSidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setDesktopSidebarOpen(true)}
+                title="Tampilkan menu"
+                aria-label="Tampilkan menu"
+                className="hidden rounded-xl border border-[#D5EBD7] p-2 text-[#37853F] transition-colors hover:bg-[#EEF8EF] lg:inline-flex cursor-pointer"
+              >
                 <PanelLeftOpen size={18} />
-              )}
-            </button>
+              </button>
+            )}
             <div>
               <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
                 Edit {currentTabMeta.label}
@@ -385,7 +379,7 @@ export default function AdminPage() {
         )}
 
         {/* Active Page Editor */}
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
           {activeTab === 'home' && (
             <HomeEditor
               data={drafts.home}

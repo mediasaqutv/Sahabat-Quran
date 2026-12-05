@@ -1,6 +1,44 @@
 import { useRef, useState } from 'react';
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2, Plus, Upload } from 'lucide-react';
 import { useSiteContent } from '@/context/ContentContext';
+
+export function SubTabBar({ tabs, activeKey, onChange, rightAction }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5EBD7] bg-white p-2 shadow-xs">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tabs.map((tab) => {
+          const isActive = activeKey === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => onChange(tab.key)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gradient-to-r from-[#37853F] to-[#4FC359] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-[#EEF8EF] hover:text-[#25612B]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[#EEF8EF] text-[#37853F]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {rightAction && <div className="shrink-0">{rightAction}</div>}
+    </div>
+  );
+}
 
 export function SectionCard({ title, subtitle, action, children }) {
   return (
@@ -120,6 +158,93 @@ export function ImageUploadField({
         </div>
       </div>
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+const ADD_NEW_VALUE = '__ADD_NEW_CATEGORY__';
+
+export function CategorySelect({ value, options = [], onChange, onAddCategory }) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+
+  const handleSelectChange = (event) => {
+    const nextVal = event.target.value;
+    if (nextVal === ADD_NEW_VALUE) {
+      setIsAdding(true);
+      return;
+    }
+    onChange(nextVal);
+  };
+
+  const handleConfirmAdd = () => {
+    const cleaned = newName.trim();
+    if (!cleaned) return;
+    if (onAddCategory) onAddCategory(cleaned);
+    onChange(cleaned);
+    setNewName('');
+    setIsAdding(false);
+  };
+
+  const mergedOptions = options.includes(value) || !value
+    ? options
+    : [...options, value];
+
+  return (
+    <div className="space-y-2">
+      <select
+        value={isAdding ? ADD_NEW_VALUE : value}
+        onChange={handleSelectChange}
+        className="w-full rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-[#37853F] focus:outline-none"
+      >
+        {mergedOptions.map((cat) => (
+          <option key={cat} value={cat}>
+            {cat}
+          </option>
+        ))}
+        <option value={ADD_NEW_VALUE}>+ Tambah kategori baru...</option>
+      </select>
+
+      {isAdding && (
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            autoFocus
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleConfirmAdd();
+              }
+              if (e.key === 'Escape') {
+                setIsAdding(false);
+                setNewName('');
+              }
+            }}
+            placeholder="Ketik nama kategori baru..."
+            className="min-w-0 flex-1 rounded-xl border border-[#37853F] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleConfirmAdd}
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+          >
+            <Plus size={13} />
+            Tambah
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsAdding(false);
+              setNewName('');
+            }}
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 cursor-pointer"
+          >
+            Batal
+          </button>
+        </div>
+      )}
     </div>
   );
 }

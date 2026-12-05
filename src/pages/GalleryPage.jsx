@@ -14,7 +14,11 @@ import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import CtaSection from '@/components/sections/CtaSection';
-import { extractYouTubeId } from '@/data/galleryData';
+import {
+  extractYouTubeId,
+  fetchYouTubeMetaClient,
+  getYouTubeWatchUrl,
+} from '@/data/galleryData';
 import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import pavilionBg from '@/assets/images/pavilion-bg.jpg';
@@ -29,11 +33,41 @@ export default function GalleryPage() {
 
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [lightboxIndex, setLightboxIndex] = useState(null);
-  const [playingVideoId, setPlayingVideoId] = useState(null);
+  const [autoVideoMeta, setAutoVideoMeta] = useState({});
 
   const youtubeChannelUrl =
     content.contact.info.socials?.find((item) => item.name === 'YouTube')
       ?.href || 'https://youtube.com';
+
+  // Ambil judul & durasi asli otomatis dari link YouTube untuk semua kartu yang memiliki URL YouTube
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadVideoMeta() {
+      const entries = await Promise.all(
+        videos.map(async (video) => {
+          const id = extractYouTubeId(video.youtubeUrl);
+          if (!id) return null;
+          const meta = await fetchYouTubeMetaClient(video.youtubeUrl);
+          return meta ? [id, meta] : null;
+        })
+      );
+
+      if (cancelled) return;
+      const next = {};
+      entries.forEach((entry) => {
+        if (entry) next[entry[0]] = entry[1];
+      });
+      if (Object.keys(next).length > 0) {
+        setAutoVideoMeta((prev) => ({ ...prev, ...next }));
+      }
+    }
+
+    loadVideoMeta();
+    return () => {
+      cancelled = true;
+    };
+  }, [videos]);
 
   const filteredItems =
     activeCategory === 'Semua'
@@ -205,88 +239,71 @@ export default function GalleryPage() {
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {videos.map((video, idx) => {
               const videoId = extractYouTubeId(video.youtubeUrl);
-              const isPlaying = Boolean(videoId) && playingVideoId === video.id;
+              const fetchedMeta = videoId ? autoVideoMeta[videoId] : null;
+              const displayTitle = fetchedMeta?.title || video.title;
+              const displayDuration = fetchedMeta?.duration || video.duration;
+              const watchUrl = getYouTubeWatchUrl(
+                video.youtubeUrl,
+                youtubeChannelUrl
+              );
               const previewThumb = videoId
-                ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+                ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
                 : video.thumbnail;
 
               return (
                 <RevealOnScroll key={video.id || idx} delay={idx * 90} className="h-full">
-                  <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/10">
+                  <a
+                    href={watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Tonton ${displayTitle} di YouTube`}
+                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/10"
+                  >
                     <div className="relative aspect-video w-full overflow-hidden bg-[#153919]">
-                      {isPlaying ? (
-                        <iframe
-                          title={video.title}
-                          src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
-                          className="h-full w-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      ) : videoId ? (
-                        <button
-                          type="button"
-                          onClick={() => setPlayingVideoId(video.id)}
-                          aria-label={`Putar video ${video.title}`}
-                          className="relative block h-full w-full cursor-pointer focus:outline-none"
-                        >
-                          <img
-                            src={previewThumb}
-                            alt={video.title}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#163D1B]/80 via-black/20 to-transparent" />
-                          <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                            {video.category}
-                          </span>
-                          {video.duration && (
-                            <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-                              {video.duration}
-                            </span>
-                          )}
-                          <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
-                            <Play size={22} className="ml-0.5 fill-white" />
-                          </span>
-                        </button>
-                      ) : (
-                        <a
-                          href={youtubeChannelUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Buka video ${video.title} di YouTube`}
-                          className="relative block h-full w-full"
-                        >
-                          <img
-                            src={previewThumb}
-                            alt={video.title}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#163D1B]/85 via-black/25 to-transparent" />
-                          <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                            {video.category}
-                          </span>
-                          {video.duration && (
-                            <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-                              {video.duration}
-                            </span>
-                          )}
-                          <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
-                            <Play size={22} className="ml-0.5 fill-white" />
-                          </span>
-                        </a>
+                      <img
+                        src={previewThumb}
+                        alt={displayTitle}
+                        loading="lazy"
+                        onError={(event) => {
+                          const img = event.currentTarget;
+                          if (videoId && img.src.includes('maxresdefault.jpg')) {
+                            img.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+                          } else if (
+                            video.thumbnail &&
+                            img.src !== video.thumbnail
+                          ) {
+                            img.src = video.thumbnail;
+                          }
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#163D1B]/80 via-black/15 to-transparent" />
+                      <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                        {video.category}
+                      </span>
+                      {displayDuration && (
+                        <span className="absolute right-3 bottom-3 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          {displayDuration}
+                        </span>
                       )}
+                      <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
+                        <Play size={22} className="ml-0.5 fill-white" />
+                      </span>
                     </div>
 
                     <div className="flex flex-1 flex-col p-5">
                       <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#37853F]">
-                        {video.title}
+                        {displayTitle}
                       </h3>
                       <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
                         {video.description}
                       </p>
+                      <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-[#37853F]">
+                        Tonton di YouTube
+                        <ArrowUpRight size={13} />
+                      </span>
                     </div>
-                  </article>
+                  </a>
                 </RevealOnScroll>
               );
             })}

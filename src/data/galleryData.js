@@ -107,14 +107,72 @@ export function extractYouTubeId(url = '') {
   const trimmed = url.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
 
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
-  ];
+  try {
+    const parsed = new URL(
+      trimmed.startsWith('http') ? trimmed : `https://${trimmed}`
+    );
+    const vParam = parsed.searchParams.get('v');
+    if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
+      return vParam;
+    }
 
-  for (const pattern of patterns) {
-    const match = trimmed.match(pattern);
-    if (match?.[1]) return match[1];
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (parsed.hostname.includes('youtu.be') && segments[0]) {
+      const id = segments[0].slice(0, 11);
+      if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+    }
+
+    const markerIdx = segments.findIndex((seg) =>
+      ['live', 'embed', 'shorts', 'v'].includes(seg)
+    );
+    if (markerIdx !== -1 && segments[markerIdx + 1]) {
+      const id = segments[markerIdx + 1].slice(0, 11);
+      if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+    }
+  } catch {
+    // Fallback ke regex jika URL tidak standar
   }
 
-  return '';
+  const match = trimmed.match(
+    /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match?.[1] || '';
+}
+
+export function getYouTubeWatchUrl(url = '', fallbackUrl = 'https://youtube.com') {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return fallbackUrl;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const id = extractYouTubeId(trimmed);
+  return id ? `https://www.youtube.com/watch?v=${id}` : `https://${trimmed}`;
+}
+
+export function getYouTubeThumbnailUrl(url = '', fallbackThumb = '') {
+  const id = extractYouTubeId(url);
+  if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  return fallbackThumb;
+}
+
+const metaCache = new Map();
+
+export async function fetchYouTubeMetaClient(url = '') {
+  const id = extractYouTubeId(url);
+  if (!id) return null;
+
+  if (metaCache.has(id)) return metaCache.get(id);
+
+  try {
+    const response = await fetch(
+      `/api/youtube-meta?id=${encodeURIComponent(id)}`
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (data && !data.error) {
+      metaCache.set(id, data);
+      return data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }

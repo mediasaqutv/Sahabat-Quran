@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   Field,
   SectionCard,
+  SubTabBar,
   TextArea,
   TextInput,
 } from '@/components/admin/AdminField';
 
 export default function ContactEditor({ data, onChange }) {
+  const [subTab, setSubTab] = useState('info');
+
   const updateHeader = (field, value) =>
     onChange({ ...data, header: { ...data.header, [field]: value } });
 
@@ -47,123 +51,143 @@ export default function ContactEditor({ data, onChange }) {
       whatsappCard: { ...data.whatsappCard, [field]: value },
     });
 
+  const updateWaProgram = (idx, field, value) => {
+    const next = (data.whatsappCard.programs || []).map((p, i) =>
+      i === idx ? { ...p, [field]: value } : p
+    );
+    updateWaCard('programs', next);
+  };
+
+  const addWaProgram = () => {
+    updateWaCard('programs', [
+      ...(data.whatsappCard.programs || []),
+      { label: 'Program Baru', detail: 'Info pendaftaran & jadwal belajar' },
+    ]);
+  };
+
+  const removeWaProgram = (idx) => {
+    updateWaCard(
+      'programs',
+      (data.whatsappCard.programs || []).filter((_, i) => i !== idx)
+    );
+  };
+
+  const subTabs = [
+    { key: 'info', label: 'WhatsApp, Alamat & Peta' },
+    {
+      key: 'hours',
+      label: 'Jam Layanan',
+      count: data.info.hoursDetail.length,
+    },
+    { key: 'social', label: 'Media Sosial & Footer' },
+    {
+      key: 'whatsapp',
+      label: 'Kartu WA & Header',
+      count: (data.whatsappCard.programs || []).length,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      <SectionCard
-        title="Header Halaman Kontak"
-        subtitle="Banner atas halaman /kontak"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Badge">
-            <TextInput
-              value={data.header.badge}
-              onChange={(e) => updateHeader('badge', e.target.value)}
-            />
-          </Field>
-          <Field label="Judul Halaman">
-            <TextInput
-              value={data.header.title}
-              onChange={(e) => updateHeader('title', e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Deskripsi">
-          <TextArea
-            rows={2}
-            value={data.header.subtitle}
-            onChange={(e) => updateHeader('subtitle', e.target.value)}
-          />
-        </Field>
-      </SectionCard>
+    <div>
+      <SubTabBar tabs={subTabs} activeKey={subTab} onChange={setSubTab} />
 
-      <SectionCard
-        title="Kontak, Alamat & Google Maps"
-        subtitle="Otomatis terhubung ke tombol Chat Admin, halaman Kontak, dan Footer"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Nomor WhatsApp (Format Internasional)"
-            hint="Angka saja diawali 62, contoh: 6282167003623"
-          >
-            <TextInput
-              value={data.info.whatsappNumber}
-              onChange={(e) => updateInfo('whatsappNumber', e.target.value)}
-            />
-          </Field>
-          <Field
-            label="Tampilan Nomor WhatsApp"
-            hint="Format yang ditampilkan ke pengunjung, misal +62 821-6700-3623"
-          >
-            <TextInput
-              value={data.info.whatsappDisplay}
-              onChange={(e) => updateInfo('whatsappDisplay', e.target.value)}
-            />
-          </Field>
-        </div>
-
-        <Field label="Email Resmi">
-          <TextInput
-            type="email"
-            value={data.info.email}
-            onChange={(e) => updateInfo('email', e.target.value)}
-          />
-        </Field>
-
-        <Field label="Alamat Sekretariat">
-          <TextArea
-            rows={2}
-            value={data.info.address}
-            onChange={(e) => updateInfo('address', e.target.value)}
-          />
-        </Field>
-
-        <Field
-          label="URL Embed Google Maps (src iframe)"
-          hint="Ambil isi atribut src='...' dari Google Maps -> Bagikan -> Sematkan peta"
+      {subTab === 'info' && (
+        <SectionCard
+          title="Kontak, Alamat & Google Maps"
+          subtitle="Otomatis terhubung ke tombol Chat Admin, halaman Kontak, dan Footer"
         >
-          <TextArea
-            rows={2}
-            value={data.info.mapsEmbedUrl}
-            onChange={(e) => updateInfo('mapsEmbedUrl', e.target.value)}
-          />
-        </Field>
-
-        <Field label="Link Buka Google Maps">
-          <TextInput
-            value={data.info.mapsLinkUrl}
-            onChange={(e) => updateInfo('mapsLinkUrl', e.target.value)}
-          />
-        </Field>
-      </SectionCard>
-
-      <SectionCard
-        title="Jam Layanan Admin"
-        subtitle="Tampil di halaman Kontak dan kolom Footer"
-        action={
-          <button
-            type="button"
-            onClick={addHour}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#EEF8EF] px-3 py-1.5 text-xs font-semibold text-[#37853F] hover:bg-[#37853F] hover:text-white cursor-pointer"
-          >
-            <Plus size={14} /> Tambah Jadwal
-          </button>
-        }
-      >
-        <div className="space-y-3">
-          {data.info.hoursDetail.map((item, idx) => (
-            <div
-              key={idx}
-              className="grid items-end gap-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-3.5 sm:grid-cols-12"
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field
+              label="Nomor WA (Angka 62...)"
+              hint="Contoh: 6282167003623"
             >
-              <div className="sm:col-span-5">
+              <TextInput
+                value={data.info.whatsappNumber}
+                onChange={(e) => updateInfo('whatsappNumber', e.target.value)}
+              />
+            </Field>
+            <Field label="Tampilan Nomor WA">
+              <TextInput
+                value={data.info.whatsappDisplay}
+                onChange={(e) => updateInfo('whatsappDisplay', e.target.value)}
+              />
+            </Field>
+            <Field label="Email Resmi">
+              <TextInput
+                type="email"
+                value={data.info.email}
+                onChange={(e) => updateInfo('email', e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Alamat Sekretariat">
+              <TextArea
+                rows={3}
+                value={data.info.address}
+                onChange={(e) => updateInfo('address', e.target.value)}
+              />
+            </Field>
+            <div className="space-y-3">
+              <Field label="URL Embed Google Maps (src iframe)">
+                <TextInput
+                  value={data.info.mapsEmbedUrl}
+                  onChange={(e) => updateInfo('mapsEmbedUrl', e.target.value)}
+                />
+              </Field>
+              <Field label="Link Buka Google Maps">
+                <TextInput
+                  value={data.info.mapsLinkUrl}
+                  onChange={(e) => updateInfo('mapsLinkUrl', e.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+        </SectionCard>
+      )}
+
+      {subTab === 'hours' && (
+        <SectionCard
+          title="Jam Layanan Admin"
+          subtitle="Tampil di halaman Kontak dan kolom Footer"
+          action={
+            <button
+              type="button"
+              onClick={addHour}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
+            >
+              <Plus size={14} /> Tambah Jadwal
+            </button>
+          }
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            {data.info.hoursDetail.map((item, idx) => (
+              <div
+                key={idx}
+                className="space-y-2.5 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#B39644]">
+                    Jadwal #{idx + 1}
+                  </span>
+                  {data.info.hoursDetail.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeHour(idx)}
+                      aria-label="Hapus jadwal"
+                      className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
                 <Field label="Hari">
                   <TextInput
                     value={item.day}
                     onChange={(e) => updateHour(idx, 'day', e.target.value)}
                   />
                 </Field>
-              </div>
-              <div className="sm:col-span-6">
                 <Field label="Jam Operasional">
                   <TextInput
                     value={item.time}
@@ -171,69 +195,132 @@ export default function ContactEditor({ data, onChange }) {
                   />
                 </Field>
               </div>
-              <div className="flex justify-end sm:col-span-1">
-                {data.info.hoursDetail.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeHour(idx)}
-                    aria-label="Hapus jadwal"
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {subTab === 'social' && (
+        <SectionCard
+          title="Media Sosial & Deskripsi Footer"
+          subtitle="Tautan Instagram, YouTube, Facebook, serta ringkasan di Footer"
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            {data.info.socials.map((social, idx) => (
+              <div
+                key={social.name || idx}
+                className="space-y-2.5 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+              >
+                <p className="text-xs font-bold text-[#37853F]">
+                  {social.name}
+                </p>
+                <Field label="Username / Nama">
+                  <TextInput
+                    value={social.handle}
+                    onChange={(e) =>
+                      updateSocial(idx, 'handle', e.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Link URL">
+                  <TextInput
+                    value={social.href}
+                    onChange={(e) => updateSocial(idx, 'href', e.target.value)}
+                  />
+                </Field>
               </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+            ))}
+          </div>
 
-      <SectionCard
-        title="Media Sosial & Footer"
-        subtitle="Tautan Instagram, YouTube, Facebook, serta ringkasan di Footer"
-      >
-        <div className="space-y-3">
-          {data.info.socials.map((social, idx) => (
-            <div
-              key={social.name || idx}
-              className="grid gap-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-3.5 sm:grid-cols-3"
+          <Field label="Deskripsi Singkat di Footer">
+            <TextArea
+              rows={2}
+              value={data.footerDescription}
+              onChange={(e) =>
+                onChange({ ...data, footerDescription: e.target.value })
+              }
+            />
+          </Field>
+        </SectionCard>
+      )}
+
+      {subTab === 'whatsapp' && (
+        <SectionCard
+          title="Kartu Pendaftaran WhatsApp & Header Kontak"
+          subtitle="Daftar pilihan program cepat di halaman /kontak"
+          action={
+            <button
+              type="button"
+              onClick={addWaProgram}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
             >
-              <Field label="Platform">
-                <TextInput value={social.name} disabled className="opacity-75" />
-              </Field>
-              <Field label="Username / Nama Channel">
-                <TextInput
-                  value={social.handle}
-                  onChange={(e) => updateSocial(idx, 'handle', e.target.value)}
-                />
-              </Field>
-              <Field label="Link URL">
-                <TextInput
-                  value={social.href}
-                  onChange={(e) => updateSocial(idx, 'href', e.target.value)}
-                />
-              </Field>
-            </div>
-          ))}
-        </div>
+              <Plus size={14} /> Tambah Kategori
+            </button>
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label="Badge Header">
+              <TextInput
+                value={data.header.badge}
+                onChange={(e) => updateHeader('badge', e.target.value)}
+              />
+            </Field>
+            <Field label="Judul Header">
+              <TextInput
+                value={data.header.title}
+                onChange={(e) => updateHeader('title', e.target.value)}
+              />
+            </Field>
+            <Field label="Judul Kartu WhatsApp">
+              <TextInput
+                value={data.whatsappCard.title}
+                onChange={(e) => updateWaCard('title', e.target.value)}
+              />
+            </Field>
+          </div>
 
-        <Field label="Deskripsi Singkat di Footer">
-          <TextArea
-            rows={2}
-            value={data.footerDescription}
-            onChange={(e) =>
-              onChange({ ...data, footerDescription: e.target.value })
-            }
-          />
-        </Field>
-
-        <Field label="Judul Kartu WhatsApp di Halaman Kontak">
-          <TextInput
-            value={data.whatsappCard.title}
-            onChange={(e) => updateWaCard('title', e.target.value)}
-          />
-        </Field>
-      </SectionCard>
+          <div className="grid gap-3 md:grid-cols-3">
+            {(data.whatsappCard.programs || []).map((prog, idx) => (
+              <div
+                key={idx}
+                className="space-y-2.5 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#B39644]">
+                    Pilihan #{idx + 1}
+                  </span>
+                  {(data.whatsappCard.programs || []).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeWaProgram(idx)}
+                      aria-label="Hapus kategori program"
+                      className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+                <Field label="Nama Program">
+                  <TextInput
+                    value={prog.label}
+                    onChange={(e) =>
+                      updateWaProgram(idx, 'label', e.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Keterangan Singkat">
+                  <TextInput
+                    value={prog.detail}
+                    onChange={(e) =>
+                      updateWaProgram(idx, 'detail', e.target.value)
+                    }
+                  />
+                </Field>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
     </div>
   );
 }

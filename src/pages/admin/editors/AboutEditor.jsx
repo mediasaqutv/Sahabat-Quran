@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   Field,
   SectionCard,
+  SubTabBar,
   TextArea,
   TextInput,
 } from '@/components/admin/AdminField';
 
 export default function AboutEditor({ data, onChange }) {
+  const [subTab, setSubTab] = useState('values');
+
   const updateHeader = (field, value) =>
     onChange({ ...data, header: { ...data.header, [field]: value } });
 
@@ -20,10 +24,7 @@ export default function AboutEditor({ data, onChange }) {
   const addValue = () => {
     onChange({
       ...data,
-      values: [
-        ...data.values,
-        { title: 'Nilai Baru', description: '' },
-      ],
+      values: [...data.values, { title: 'Nilai Baru', description: '' }],
     });
   };
 
@@ -34,69 +35,49 @@ export default function AboutEditor({ data, onChange }) {
     });
   };
 
-  return (
-    <div className="space-y-6">
-      <SectionCard
-        title="Header Halaman Tentang"
-        subtitle="Banner atas halaman /tentang"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Badge">
-            <TextInput
-              value={data.header.badge}
-              onChange={(e) => updateHeader('badge', e.target.value)}
-            />
-          </Field>
-          <Field label="Judul Halaman">
-            <TextInput
-              value={data.header.title}
-              onChange={(e) => updateHeader('title', e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Deskripsi">
-          <TextArea
-            rows={2}
-            value={data.header.subtitle}
-            onChange={(e) => updateHeader('subtitle', e.target.value)}
-          />
-        </Field>
-      </SectionCard>
+  const subTabs = [
+    { key: 'values', label: 'Visi, Misi & Nilai', count: data.values.length },
+    { key: 'header', label: 'Header Halaman' },
+  ];
 
-      <SectionCard
-        title={`Kartu Visi, Misi & Nilai (${data.values.length})`}
-        subtitle="Poin-poin utama profil Sahabat Qur'an"
-        action={
-          <button
-            type="button"
-            onClick={addValue}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#EEF8EF] px-3 py-1.5 text-xs font-semibold text-[#37853F] hover:bg-[#37853F] hover:text-white cursor-pointer"
-          >
-            <Plus size={14} /> Tambah Kartu
-          </button>
-        }
-      >
-        <div className="space-y-4">
-          {data.values.map((item, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+  return (
+    <div>
+      <SubTabBar tabs={subTabs} activeKey={subTab} onChange={setSubTab} />
+
+      {subTab === 'values' && (
+        <SectionCard
+          title={`Kartu Visi, Misi & Nilai (${data.values.length})`}
+          subtitle="Poin-poin utama profil Sahabat Qur'an"
+          action={
+            <button
+              type="button"
+              onClick={addValue}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
             >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#B39644]">
-                  Kartu #{idx + 1}
-                </span>
-                {data.values.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeValue(idx)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                  >
-                    <Trash2 size={13} /> Hapus
-                  </button>
-                )}
-              </div>
-              <div className="space-y-3">
+              <Plus size={14} /> Tambah Kartu
+            </button>
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            {data.values.map((item, idx) => (
+              <div
+                key={idx}
+                className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#B39644]">
+                    Kartu #{idx + 1}
+                  </span>
+                  {data.values.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeValue(idx)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 size={13} /> Hapus
+                    </button>
+                  )}
+                </div>
                 <Field label="Judul Kartu">
                   <TextInput
                     value={item.title}
@@ -105,7 +86,7 @@ export default function AboutEditor({ data, onChange }) {
                 </Field>
                 <Field label="Isi Penjelasan">
                   <TextArea
-                    rows={3}
+                    rows={4}
                     value={item.description}
                     onChange={(e) =>
                       updateValue(idx, 'description', e.target.value)
@@ -113,10 +94,39 @@ export default function AboutEditor({ data, onChange }) {
                   />
                 </Field>
               </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {subTab === 'header' && (
+        <SectionCard
+          title="Header Halaman Tentang"
+          subtitle="Banner atas halaman /tentang"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Badge">
+              <TextInput
+                value={data.header.badge}
+                onChange={(e) => updateHeader('badge', e.target.value)}
+              />
+            </Field>
+            <Field label="Judul Halaman">
+              <TextInput
+                value={data.header.title}
+                onChange={(e) => updateHeader('title', e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label="Deskripsi">
+            <TextArea
+              rows={2}
+              value={data.header.subtitle}
+              onChange={(e) => updateHeader('subtitle', e.target.value)}
+            />
+          </Field>
+        </SectionCard>
+      )}
     </div>
   );
 }

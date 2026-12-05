@@ -1,24 +1,74 @@
-import { Plus, Trash2, Youtube } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Clock, Loader2, Plus, Tag, Trash2, X, Youtube } from 'lucide-react';
 import {
+  CategorySelect,
   Field,
   ImageUploadField,
   SectionCard,
+  SubTabBar,
   TextArea,
   TextInput,
 } from '@/components/admin/AdminField';
-import { extractYouTubeId } from '@/data/galleryData';
+import { extractYouTubeId, fetchYouTubeMetaClient } from '@/data/galleryData';
 
 export default function GalleryEditor({ data, onChange }) {
-  const categories = (data.categories || []).filter((c) => c !== 'Semua');
+  const [subTab, setSubTab] = useState('photos');
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [loadingVideoIds, setLoadingVideoIds] = useState({});
+  const latestDataRef = useRef(data);
+  const fetchedIdsRef = useRef({});
+
+  useEffect(() => {
+    latestDataRef.current = data;
+  }, [data]);
+
+  const allCategories = data.categories?.length ? data.categories : ['Semua'];
+  const selectableCategories = allCategories.filter((c) => c !== 'Semua');
+
+  const addCategory = (name) => {
+    const cleaned = (name || '').trim();
+    if (!cleaned) return;
+    const exists = allCategories.some(
+      (cat) => cat.toLowerCase() === cleaned.toLowerCase()
+    );
+    if (exists) return;
+    onChange({
+      ...data,
+      categories: [...allCategories, cleaned],
+    });
+  };
+
+  const removeCategory = (catToRemove) => {
+    if (catToRemove === 'Semua') return;
+    onChange({
+      ...data,
+      categories: allCategories.filter((c) => c !== catToRemove),
+    });
+  };
+
+  const handleAddCategoryTop = () => {
+    const cleaned = newCategoryInput.trim();
+    if (!cleaned) return;
+    addCategory(cleaned);
+    setNewCategoryInput('');
+  };
 
   const updateHeader = (field, value) =>
     onChange({ ...data, header: { ...data.header, [field]: value } });
 
-  const updatePhoto = (idx, field, value) => {
-    const next = data.photos.map((p, i) =>
+  const updatePhoto = (idx, field, value, extraCategory) => {
+    const nextPhotos = data.photos.map((p, i) =>
       i === idx ? { ...p, [field]: value } : p
     );
-    onChange({ ...data, photos: next });
+    const nextCategories =
+      extraCategory &&
+      !allCategories.some(
+        (c) => c.toLowerCase() === extraCategory.toLowerCase()
+      )
+        ? [...allCategories, extraCategory]
+        : allCategories;
+
+    onChange({ ...data, categories: nextCategories, photos: nextPhotos });
   };
 
   const addPhoto = () => {
@@ -27,7 +77,7 @@ export default function GalleryEditor({ data, onChange }) {
       photos: [
         {
           id: `foto-${Date.now()}`,
-          category: categories[0] || 'Tahsin',
+          category: selectableCategories[0] || 'Tahsin',
           title: 'Foto Kegiatan Baru',
           description: '',
           image: '',
@@ -50,27 +100,73 @@ export default function GalleryEditor({ data, onChange }) {
       youtubeSection: { ...data.youtubeSection, [field]: value },
     });
 
-  const updateVideo = (idx, field, value) => {
-    const next = data.videos.map((v, i) =>
+  const updateVideo = (idx, field, value, extraCategory) => {
+    const nextVideos = data.videos.map((v, i) =>
       i === idx ? { ...v, [field]: value } : v
     );
-    onChange({ ...data, videos: next });
+    const nextCategories =
+      extraCategory &&
+      !allCategories.some(
+        (c) => c.toLowerCase() === extraCategory.toLowerCase()
+      )
+        ? [...allCategories, extraCategory]
+        : allCategories;
+
+    onChange({ ...data, categories: nextCategories, videos: nextVideos });
   };
+
+  const syncVideoDuration = async (videoRowId, youtubeUrl) => {
+    const ytId = extractYouTubeId(youtubeUrl);
+    if (!ytId) return;
+
+    setLoadingVideoIds((prev) => ({ ...prev, [videoRowId]: true }));
+    try {
+      const meta = await fetchYouTubeMetaClient(youtubeUrl);
+      if (!meta) return;
+
+      const latest = latestDataRef.current;
+      const nextVideos = (latest.videos || []).map((v) => {
+        if (v.id !== videoRowId) return v;
+        return {
+          ...v,
+          duration: meta.duration || v.duration || '',
+          title: meta.title || v.title || '',
+        };
+      });
+
+      onChange({ ...latest, videos: nextVideos });
+    } finally {
+      setLoadingVideoIds((prev) => ({ ...prev, [videoRowId]: false }));
+    }
+  };
+
+  // Sinkronkan durasi otomatis untuk link YouTube yang sudah ada saat tab Video dibuka
+  useEffect(() => {
+    if (subTab !== 'videos') return;
+    (data.videos || []).forEach((video) => {
+      const ytId = extractYouTubeId(video.youtubeUrl);
+      if (!ytId) return;
+      const cacheKey = `${video.id}:${ytId}`;
+      if (fetchedIdsRef.current[cacheKey]) return;
+      fetchedIdsRef.current[cacheKey] = true;
+      syncVideoDuration(video.id, video.youtubeUrl);
+    });
+  }, [subTab, data.videos]);
 
   const addVideo = () => {
     onChange({
       ...data,
       videos: [
-        ...data.videos,
         {
           id: `vid-${Date.now()}`,
-          category: categories[0] || 'Tahsin',
+          category: selectableCategories[0] || 'Tahsin',
           title: 'Video Dokumentasi Baru',
           description: '',
-          duration: '04:00',
+          duration: '',
           youtubeUrl: '',
           thumbnail: data.photos?.[0]?.image || '',
         },
+        ...data.videos,
       ],
     });
   };
@@ -82,76 +178,63 @@ export default function GalleryEditor({ data, onChange }) {
     });
   };
 
+  const subTabs = [
+    { key: 'photos', label: 'Foto Gallery', count: data.photos.length },
+    { key: 'videos', label: 'Video YouTube', count: data.videos.length },
+    {
+      key: 'categories',
+      label: 'Kategori',
+      count: selectableCategories.length,
+    },
+    { key: 'header', label: 'Header Halaman' },
+  ];
+
   return (
-    <div className="space-y-6">
-      <SectionCard
-        title="Header Halaman Gallery"
-        subtitle="Judul & pengantar halaman /gallery"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Badge">
-            <TextInput
-              value={data.header.badge}
-              onChange={(e) => updateHeader('badge', e.target.value)}
-            />
-          </Field>
-          <Field label="Judul Halaman">
-            <TextInput
-              value={data.header.title}
-              onChange={(e) => updateHeader('title', e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Deskripsi">
-          <TextArea
-            rows={2}
-            value={data.header.subtitle}
-            onChange={(e) => updateHeader('subtitle', e.target.value)}
-          />
-        </Field>
-      </SectionCard>
+    <div>
+      <SubTabBar tabs={subTabs} activeKey={subTab} onChange={setSubTab} />
 
-      {/* FOTO GALLERY */}
-      <SectionCard
-        title={`Daftar Foto Gallery (${data.photos.length})`}
-        subtitle="Tambah, ganti, atau hapus foto kegiatan Sahabat Qur'an"
-        action={
-          <button
-            type="button"
-            onClick={addPhoto}
-            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
-          >
-            <Plus size={14} /> Tambah Foto
-          </button>
-        }
-      >
-        <div className="space-y-4">
-          {data.photos.map((photo, idx) => (
-            <div
-              key={photo.id || idx}
-              className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+      {/* 1. FOTO GALLERY (Grid 2 kolom ringkas) */}
+      {subTab === 'photos' && (
+        <SectionCard
+          title={`Daftar Foto Gallery (${data.photos.length})`}
+          subtitle="Upload foto baru atau ubah judul & kategori secara cepat"
+          action={
+            <button
+              type="button"
+              onClick={addPhoto}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
             >
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#B39644]">
-                  Foto #{idx + 1}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => removePhoto(idx)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                >
-                  <Trash2 size={13} /> Hapus
-                </button>
-              </div>
+              <Plus size={14} /> Tambah Foto
+            </button>
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.photos.map((photo, idx) => (
+              <div
+                key={photo.id || idx}
+                className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#B39644]">
+                    Foto #{idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                  >
+                    <Trash2 size={13} /> Hapus
+                  </button>
+                </div>
 
-              <div className="space-y-3">
                 <ImageUploadField
                   label={photo.title}
                   folder="gallery"
                   value={photo.image}
                   onChange={(url) => updatePhoto(idx, 'image', url)}
                 />
-                <div className="grid gap-3 sm:grid-cols-2">
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   <Field label="Judul Foto">
                     <TextInput
                       value={photo.title}
@@ -161,24 +244,16 @@ export default function GalleryEditor({ data, onChange }) {
                     />
                   </Field>
                   <Field label="Kategori">
-                    <select
+                    <CategorySelect
                       value={photo.category}
-                      onChange={(e) =>
-                        updatePhoto(idx, 'category', e.target.value)
-                      }
-                      className="w-full rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-[#37853F] focus:outline-none"
-                    >
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
+                      options={selectableCategories}
+                      onChange={(val) => updatePhoto(idx, 'category', val, val)}
+                    />
                   </Field>
                 </div>
+
                 <Field label="Keterangan Singkat">
-                  <TextArea
-                    rows={2}
+                  <TextInput
                     value={photo.description}
                     onChange={(e) =>
                       updatePhoto(idx, 'description', e.target.value)
@@ -186,159 +261,247 @@ export default function GalleryEditor({ data, onChange }) {
                   />
                 </Field>
               </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+            ))}
+          </div>
+        </SectionCard>
+      )}
 
-      {/* VIDEO YOUTUBE */}
-      <SectionCard
-        title={`Section Video YouTube (${data.videos.length})`}
-        subtitle="Tempel link video YouTube agar bisa langsung diputar di halaman Gallery"
-        action={
-          <button
-            type="button"
-            onClick={addVideo}
-            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
-          >
-            <Plus size={14} /> Tambah Video
-          </button>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Judul Section YouTube">
-            <TextInput
-              value={data.youtubeSection.title}
-              onChange={(e) => updateYoutubeSection('title', e.target.value)}
-            />
-          </Field>
-          <Field label="Teks Tombol Channel">
-            <TextInput
-              value={data.youtubeSection.buttonText}
-              onChange={(e) =>
-                updateYoutubeSection('buttonText', e.target.value)
-              }
-            />
-          </Field>
-        </div>
+      {/* 2. VIDEO YOUTUBE (Grid 2 kolom ringkas) */}
+      {subTab === 'videos' && (
+        <SectionCard
+          title={`Section Video YouTube (${data.videos.length})`}
+          subtitle="Tempel link video YouTube agar thumbnail & tautan otomatis aktif"
+          action={
+            <button
+              type="button"
+              onClick={addVideo}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
+            >
+              <Plus size={14} /> Tambah Video
+            </button>
+          }
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            <Field label="Judul Section YouTube">
+              <TextInput
+                value={data.youtubeSection.title}
+                onChange={(e) => updateYoutubeSection('title', e.target.value)}
+              />
+            </Field>
+            <Field label="Tombol Channel">
+              <TextInput
+                value={data.youtubeSection.buttonText}
+                onChange={(e) =>
+                  updateYoutubeSection('buttonText', e.target.value)
+                }
+              />
+            </Field>
+            <Field label="Deskripsi Singkat">
+              <TextInput
+                value={data.youtubeSection.description}
+                onChange={(e) =>
+                  updateYoutubeSection('description', e.target.value)
+                }
+              />
+            </Field>
+          </div>
 
-        <Field label="Deskripsi Section YouTube">
-          <TextArea
-            rows={2}
-            value={data.youtubeSection.description}
-            onChange={(e) =>
-              updateYoutubeSection('description', e.target.value)
-            }
-          />
-        </Field>
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.videos.map((video, idx) => {
+              const ytId = extractYouTubeId(video.youtubeUrl);
+              const previewUrl = ytId
+                ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+                : video.thumbnail;
 
-        <div className="space-y-4 pt-2">
-          {data.videos.map((video, idx) => {
-            const ytId = extractYouTubeId(video.youtubeUrl);
-            const previewUrl = ytId
-              ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
-              : video.thumbnail;
+              return (
+                <div
+                  key={video.id || idx}
+                  className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#B39644]">
+                      <Youtube size={14} className="text-[#37853F]" />
+                      Video #{idx + 1}
+                      {ytId && (
+                        <span className="rounded bg-[#EEF8EF] px-2 py-0.5 text-[10px] text-[#37853F]">
+                          ID: {ytId}
+                        </span>
+                      )}
+                      {loadingVideoIds[video.id] ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#FBF7EC] px-2 py-0.5 text-[10px] text-[#8E732B]">
+                          <Loader2 size={10} className="animate-spin" />
+                          Ambil durasi...
+                        </span>
+                      ) : (
+                        video.duration && (
+                          <span className="inline-flex items-center gap-1 rounded bg-[#FBF7EC] px-2 py-0.5 text-[10px] text-[#8E732B]">
+                            <Clock size={10} />
+                            {video.duration}
+                          </span>
+                        )
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeVideo(idx)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 size={13} /> Hapus
+                    </button>
+                  </div>
 
-            return (
-              <div
-                key={video.id || idx}
-                className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B39644]">
-                    <Youtube size={14} className="text-[#37853F]" />
-                    Video #{idx + 1}
-                    {ytId && (
-                      <span className="rounded bg-[#EEF8EF] px-2 py-0.5 text-[10px] text-[#37853F]">
-                        ID: {ytId}
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeVideo(idx)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                  >
-                    <Trash2 size={13} /> Hapus
-                  </button>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
+                  <div className="flex items-center gap-3">
                     {previewUrl && (
                       <img
                         src={previewUrl}
                         alt={video.title}
-                        className="aspect-video w-full rounded-xl border border-[#D5EBD7] object-cover"
+                        className="h-16 w-28 shrink-0 rounded-lg border border-[#D5EBD7] object-cover"
                       />
                     )}
+                    <div className="min-w-0 flex-1">
+                      <Field
+                        label="Link Video YouTube"
+                        hint="Thumbnail, judul & durasi otomatis diambil dari YouTube"
+                      >
+                        <TextInput
+                          value={video.youtubeUrl || ''}
+                          onChange={(e) => {
+                            const nextUrl = e.target.value;
+                            updateVideo(idx, 'youtubeUrl', nextUrl);
+                            const nextId = extractYouTubeId(nextUrl);
+                            if (nextId) {
+                              fetchedIdsRef.current[`${video.id}:${nextId}`] =
+                                true;
+                              syncVideoDuration(video.id, nextUrl);
+                            }
+                          }}
+                          placeholder="https://youtu.be/... atau /live/..."
+                        />
+                      </Field>
+                    </div>
                   </div>
-                  <div className="space-y-3 sm:col-span-8">
-                    <Field
-                      label="Link Video YouTube"
-                      hint="Contoh: https://youtu.be/xxxx atau https://www.youtube.com/watch?v=xxxx"
-                    >
-                      <TextInput
-                        value={video.youtubeUrl || ''}
-                        onChange={(e) =>
-                          updateVideo(idx, 'youtubeUrl', e.target.value)
+
+                  {/* Preview judul otomatis dari YouTube */}
+                  <div className="rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-[#B39644] uppercase">
+                      Judul Otomatis dari YouTube
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                      {loadingVideoIds[video.id]
+                        ? 'Mengambil judul dari YouTube...'
+                        : video.title ||
+                          'Tempel link YouTube di atas untuk memuat judul otomatis'}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <Field label="Kategori">
+                      <CategorySelect
+                        value={video.category}
+                        options={selectableCategories}
+                        onChange={(val) =>
+                          updateVideo(idx, 'category', val, val)
                         }
-                        placeholder="https://www.youtube.com/watch?v=..."
                       />
                     </Field>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="sm:col-span-2">
-                        <Field label="Judul Video">
-                          <TextInput
-                            value={video.title}
-                            onChange={(e) =>
-                              updateVideo(idx, 'title', e.target.value)
-                            }
-                          />
-                        </Field>
-                      </div>
-                      <Field label="Durasi">
-                        <TextInput
-                          value={video.duration || ''}
-                          onChange={(e) =>
-                            updateVideo(idx, 'duration', e.target.value)
-                          }
-                          placeholder="04:20"
-                        />
-                      </Field>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Kategori">
-                        <select
-                          value={video.category}
-                          onChange={(e) =>
-                            updateVideo(idx, 'category', e.target.value)
-                          }
-                          className="w-full rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-[#37853F] focus:outline-none"
-                        >
-                          {categories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field label="Keterangan Singkat">
-                        <TextInput
-                          value={video.description}
-                          onChange={(e) =>
-                            updateVideo(idx, 'description', e.target.value)
-                          }
-                        />
-                      </Field>
-                    </div>
+                    <Field label="Keterangan">
+                      <TextInput
+                        value={video.description}
+                        onChange={(e) =>
+                          updateVideo(idx, 'description', e.target.value)
+                        }
+                      />
+                    </Field>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </SectionCard>
+              );
+            })}
+          </div>
+        </SectionCard>
+      )}
+
+      {/* 3. KELOLA KATEGORI */}
+      {subTab === 'categories' && (
+        <SectionCard
+          title={`Kelola Kategori Gallery (${selectableCategories.length})`}
+          subtitle="Kategori otomatis menjadi tab filter di halaman Gallery & pilihan dropdown Foto/Video"
+        >
+          <div className="flex flex-wrap gap-2">
+            {selectableCategories.map((cat) => (
+              <span
+                key={cat}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D5EBD7] bg-[#EEF8EF] px-3.5 py-1.5 text-xs font-semibold text-[#25612B]"
+              >
+                <Tag size={12} className="text-[#37853F]" />
+                {cat}
+                {selectableCategories.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeCategory(cat)}
+                    aria-label={`Hapus kategori ${cat}`}
+                    className="ml-0.5 rounded-full p-0.5 text-[#37853F]/70 hover:bg-red-100 hover:text-red-600 cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            <TextInput
+              value={newCategoryInput}
+              onChange={(e) => setNewCategoryInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCategoryTop();
+                }
+              }}
+              placeholder="Tulis nama kategori baru (mis. Kajian, Wisuda, Ekstrakurikuler)..."
+              className="min-w-[220px] flex-1"
+            />
+            <button
+              type="button"
+              onClick={handleAddCategoryTop}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#37853F] to-[#4FC359] px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
+            >
+              <Plus size={15} />
+              Tambah Kategori
+            </button>
+          </div>
+        </SectionCard>
+      )}
+
+      {/* 4. HEADER */}
+      {subTab === 'header' && (
+        <SectionCard
+          title="Header Halaman Gallery"
+          subtitle="Judul & pengantar halaman /gallery"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Badge">
+              <TextInput
+                value={data.header.badge}
+                onChange={(e) => updateHeader('badge', e.target.value)}
+              />
+            </Field>
+            <Field label="Judul Halaman">
+              <TextInput
+                value={data.header.title}
+                onChange={(e) => updateHeader('title', e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label="Deskripsi">
+            <TextArea
+              rows={2}
+              value={data.header.subtitle}
+              onChange={(e) => updateHeader('subtitle', e.target.value)}
+            />
+          </Field>
+        </SectionCard>
+      )}
     </div>
   );
 }
