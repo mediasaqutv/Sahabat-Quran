@@ -12,6 +12,8 @@ import {
   Loader2,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Phone,
   RotateCcw,
   Save,
@@ -68,6 +70,7 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState('home');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [drafts, setDrafts] = useState(content);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
@@ -183,12 +186,16 @@ export default function AdminPage() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-gradient-to-b from-[#235B29] via-[#2F7236] to-[#37853F] text-white shadow-xl transition-transform duration-300 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col bg-gradient-to-b from-[#235B29] via-[#2F7236] to-[#37853F] text-white shadow-xl transition-all duration-300 lg:static ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } ${
+          desktopSidebarOpen
+            ? 'lg:w-72 lg:translate-x-0 lg:opacity-100'
+            : 'lg:w-0 lg:-translate-x-full lg:overflow-hidden lg:opacity-0 lg:shadow-none'
         }`}
       >
         <div className="flex items-center justify-between border-b border-white/15 px-5 py-5">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#D0B566] bg-white p-0.5">
               <img
                 src={logoSaqu}
@@ -196,8 +203,8 @@ export default function AdminPage() {
                 className="h-full w-full rounded-full object-cover"
               />
             </span>
-            <div>
-              <p className="text-sm font-bold leading-tight">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight">
                 Sahabat Qur&apos;an
               </p>
               <p className="text-[11px] text-[#D0B566]">Admin CMS</p>
@@ -207,10 +214,20 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 lg:hidden"
+            className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 lg:hidden cursor-pointer"
             aria-label="Tutup menu"
           >
             <X size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarOpen(false)}
+            title="Sembunyikan sidebar"
+            aria-label="Sembunyikan sidebar"
+            className="hidden rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white lg:inline-flex cursor-pointer"
+          >
+            <PanelLeftClose size={18} />
           </button>
         </div>
 
@@ -273,10 +290,27 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-[#D5EBD7] p-2 text-[#37853F] hover:bg-[#EEF8EF] lg:hidden"
+              className="rounded-xl border border-[#D5EBD7] p-2 text-[#37853F] hover:bg-[#EEF8EF] lg:hidden cursor-pointer"
               aria-label="Buka menu"
             >
               <Menu size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarOpen((prev) => !prev)}
+              title={
+                desktopSidebarOpen ? 'Sembunyikan menu' : 'Tampilkan menu'
+              }
+              aria-label={
+                desktopSidebarOpen ? 'Sembunyikan menu' : 'Tampilkan menu'
+              }
+              className="hidden rounded-xl border border-[#D5EBD7] p-2 text-[#37853F] transition-colors hover:bg-[#EEF8EF] lg:inline-flex cursor-pointer"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose size={18} />
+              ) : (
+                <PanelLeftOpen size={18} />
+              )}
             </button>
             <div>
               <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
