@@ -131,6 +131,23 @@ export default function HomeEditor({ data, onChange }) {
     updateJourney('steps', next);
   };
 
+  const galleryPreview = data.galleryPreview || {
+    eyebrow: 'Galeri Kegiatan',
+    title: "Suasana Belajar & Kebersamaan di Sahabat Qur'an",
+    description:
+      'Intip potret kegiatan Tahsin, Pesantren Tahfizh, dan PKBM bersama para santri serta pengajar di lingkungan yang hangat dan beradab.',
+    buttonText: 'Lihat Semua Galeri',
+    bottomPrompt:
+      'Ingin melihat dokumentasi lengkap per kategori dan video kegiatan?',
+    bottomButtonText: 'Jelajahi Halaman Galeri',
+  };
+
+  const updateGalleryPreview = (field, value) =>
+    onChange({
+      ...data,
+      galleryPreview: { ...galleryPreview, [field]: value },
+    });
+
   const updateCta = (field, value) =>
     onChange({ ...data, cta: { ...data.cta, [field]: value } });
 
@@ -144,6 +161,7 @@ export default function HomeEditor({ data, onChange }) {
     },
     { key: 'showcase', label: 'Banner Terpadu' },
     { key: 'journey', label: 'Alur Belajar', count: data.journey.steps.length },
+    { key: 'galleryPreview', label: 'Galeri Kegiatan' },
     { key: 'cta', label: 'CTA Bawah' },
   ];
 
@@ -825,7 +843,119 @@ export default function HomeEditor({ data, onChange }) {
         </SectionCard>
       )}
 
-      {/* 6. CTA BAWAH */}
+      {/* 6. TEKS GALERI KEGIATAN BERANDA */}
+      {subTab === 'galleryPreview' && (
+        <SectionCard
+          title="Teks Section Galeri Kegiatan (Beranda)"
+          subtitle="Atur teks bagian cuplikan galeri di bawah Alur Pendaftaran (foto diambil otomatis dari menu Gallery & YouTube)"
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="Label Atas"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: galleryPreview.eyebrow,
+                context: "Section Galeri Kegiatan Beranda Sahabat Qur'an",
+                onResult: (val) => updateGalleryPreview('eyebrow', val),
+              }}
+            >
+              <TextInput
+                value={galleryPreview.eyebrow}
+                onChange={(e) =>
+                  updateGalleryPreview('eyebrow', e.target.value)
+                }
+              />
+            </Field>
+            <Field
+              label="Teks Tombol Atas"
+              autoGen={{
+                fieldType: 'button',
+                currentValue: galleryPreview.buttonText,
+                context: 'Tombol menuju halaman Galeri',
+                onResult: (val) => updateGalleryPreview('buttonText', val),
+              }}
+            >
+              <TextInput
+                value={galleryPreview.buttonText}
+                onChange={(e) =>
+                  updateGalleryPreview('buttonText', e.target.value)
+                }
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Judul Bagian"
+            autoGen={{
+              fieldType: 'headline',
+              currentValue: galleryPreview.title,
+              context: "Cuplikan foto kegiatan belajar Sahabat Qur'an",
+              onResult: (val) => updateGalleryPreview('title', val),
+            }}
+          >
+            <TextInput
+              value={galleryPreview.title}
+              onChange={(e) => updateGalleryPreview('title', e.target.value)}
+            />
+          </Field>
+
+          <Field
+            label="Deskripsi Singkat"
+            autoGen={{
+              fieldType: 'short_description',
+              currentValue: galleryPreview.description,
+              context: galleryPreview.title,
+              onResult: (val) => updateGalleryPreview('description', val),
+            }}
+          >
+            <TextArea
+              rows={3}
+              value={galleryPreview.description}
+              onChange={(e) =>
+                updateGalleryPreview('description', e.target.value)
+              }
+            />
+          </Field>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="Teks Ajakan Bawah"
+              autoGen={{
+                fieldType: 'short_description',
+                currentValue: galleryPreview.bottomPrompt,
+                context: 'Ajakan membuka halaman Galeri lengkap foto & video',
+                onResult: (val) => updateGalleryPreview('bottomPrompt', val),
+              }}
+            >
+              <TextInput
+                value={galleryPreview.bottomPrompt}
+                onChange={(e) =>
+                  updateGalleryPreview('bottomPrompt', e.target.value)
+                }
+              />
+            </Field>
+            <Field
+              label="Teks Tombol Bawah"
+              autoGen={{
+                fieldType: 'button',
+                currentValue: galleryPreview.bottomButtonText,
+                context: 'Tombol jelajahi halaman Galeri',
+                onResult: (val) =>
+                  updateGalleryPreview('bottomButtonText', val),
+              }}
+            >
+              <TextInput
+                value={galleryPreview.bottomButtonText}
+                onChange={(e) =>
+                  updateGalleryPreview('bottomButtonText', e.target.value)
+                }
+              />
+            </Field>
+          </div>
+        </SectionCard>
+      )}
+
+      {/* 7. CTA BAWAH */}
       {subTab === 'cta' && (
         <SectionCard
           title="Section CTA Bawah (Ajakan Chat Admin)"

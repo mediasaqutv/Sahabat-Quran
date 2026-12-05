@@ -16,8 +16,9 @@ import {
   optimizeImageFile,
 } from '@/utils/imageOptimizer';
 import {
-  getGoogleDriveFallbackUrl,
+  getCloudImageFallbackUrl,
   isGoogleDriveImageUrl,
+  isOneDriveImageUrl,
   normalizeImageUrl,
 } from '@/utils/imageUrl';
 
@@ -185,6 +186,7 @@ export function ImageUploadField({
   const uploading = Boolean(uploadStage);
   const displaySrc = normalizeImageUrl(value);
   const isDriveUrl = isGoogleDriveImageUrl(value);
+  const isOneDriveUrl = isOneDriveImageUrl(value);
 
   const processFile = async (file) => {
     if (!file) return;
@@ -310,13 +312,13 @@ export function ImageUploadField({
               onLoad={() => setPreviewError(false)}
               onError={(event) => {
                 const img = event.currentTarget;
-                const fallback = getGoogleDriveFallbackUrl(value);
+                const fallback = getCloudImageFallbackUrl(value);
                 if (
                   fallback &&
-                  img.dataset.driveFallbackTried !== '1' &&
+                  img.dataset.cloudFallbackTried !== '1' &&
                   img.src !== fallback
                 ) {
-                  img.dataset.driveFallbackTried = '1';
+                  img.dataset.cloudFallbackTried = '1';
                   img.src = fallback;
                   return;
                 }
@@ -402,14 +404,15 @@ export function ImageUploadField({
         value={value || ''}
         onChange={(e) => {
           const raw = e.target.value;
-          const normalized = isGoogleDriveImageUrl(raw)
-            ? normalizeImageUrl(raw)
-            : raw;
+          const normalized =
+            isGoogleDriveImageUrl(raw) || isOneDriveImageUrl(raw)
+              ? normalizeImageUrl(raw)
+              : raw;
           onChange(normalized);
           setConvertInfo(null);
           setPreviewError(false);
         }}
-        placeholder="Atau tempel URL gambar / link share Google Drive..."
+        placeholder="Atau tempel URL gambar / link Google Drive / OneDrive..."
         className="py-1.5 text-xs"
       />
       {isDriveUrl && !previewError && (
@@ -418,12 +421,20 @@ export function ImageUploadField({
           <strong>&ldquo;Siapa saja yang memiliki link&rdquo;</strong>.
         </p>
       )}
+      {isOneDriveUrl && !previewError && (
+        <p className="text-[11px] font-medium text-[#25612B]">
+          Link OneDrive Personal otomatis dikonversi. Pastikan izin file publik
+          (<strong>Anyone with the link</strong>) atau gunakan link Embed.
+        </p>
+      )}
       {previewError && value && (
         <p className="text-[11px] font-medium text-amber-700">
           Preview foto belum bisa dimuat.{' '}
           {isDriveUrl
             ? 'Pastikan file di Google Drive sudah diatur ke "Siapa saja yang memiliki link" (Viewer).'
-            : 'Periksa kembali apakah URL gambar valid dan dapat diakses publik.'}
+            : isOneDriveUrl
+              ? 'Pastikan file berasal dari OneDrive Personal (bukan SharePoint/kantor) dan aksesnya publik, atau gunakan menu Embed di OneDrive.'
+              : 'Periksa kembali apakah URL gambar valid dan dapat diakses publik.'}
         </p>
       )}
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}

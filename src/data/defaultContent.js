@@ -57,6 +57,16 @@ export const DEFAULT_SITE_CONTENT = {
         'Setiap peserta—baik kelas Tahsin anak & dewasa, santri Pesantren Tahfizh, maupun warga belajar PKBM Paket A, B, dan C—didampingi sejak pendaftaran hingga evaluasi hasil belajar.',
       steps: JOURNEY_STEPS,
     },
+    galleryPreview: {
+      eyebrow: 'Galeri Kegiatan',
+      title: "Suasana Belajar & Kebersamaan di Sahabat Qur'an",
+      description:
+        'Intip potret kegiatan Tahsin, Pesantren Tahfizh, dan PKBM bersama para santri serta pengajar di lingkungan yang hangat dan beradab.',
+      buttonText: 'Lihat Semua Galeri',
+      bottomPrompt:
+        'Ingin melihat dokumentasi lengkap per kategori dan video kegiatan?',
+      bottomButtonText: 'Jelajahi Halaman Galeri',
+    },
     cta: {
       badge: 'Pendaftaran Santri & Peserta Didik',
       titlePrefix: 'Mulai langkah kebaikan bersama',
