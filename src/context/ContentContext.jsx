@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -10,7 +11,11 @@ import {
   DEFAULT_SITE_CONTENT,
 } from '@/data/defaultContent';
 import {
+  cleanupUnusedSaquMedia,
+  collectSaquMediaPaths,
+  deleteMediaFilesFromSupabase,
   deleteSiteSection,
+  extractSaquMediaPath,
   fetchAllSiteContent,
   isSupabaseConfigured,
   uploadMediaToSupabase,
@@ -92,6 +97,11 @@ export function ContentProvider({ children }) {
 
   const [isSyncing, setIsSyncing] = useState(isSupabaseConfigured);
   const [syncError, setSyncError] = useState('');
+  const contentRef = useRef(content);
+
+  useEffect(() => {
+    contentRef.current = content;
+  }, [content]);
 
   const refreshContent = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -120,6 +130,12 @@ export function ContentProvider({ children }) {
   }, [refreshContent]);
 
   const saveSection = useCallback(async (sectionKey, nextData) => {
+    const prevContent = contentRef.current;
+    const nextContent = {
+      ...prevContent,
+      [sectionKey]: nextData,
+    };
+
     if (isSupabaseConfigured) {
       await upsertSiteSection(sectionKey, nextData);
     } else {
@@ -131,13 +147,37 @@ export function ContentProvider({ children }) {
       writeLocalOverrides(updatedOverrides);
     }
 
-    setContent((prev) => ({
-      ...prev,
-      [sectionKey]: nextData,
-    }));
+    contentRef.current = nextContent;
+    setContent(nextContent);
+
+    // Otomatis hapus file foto lama di Supabase Storage yang sudah tidak dipakai lagi
+    let deletedFilesCount = 0;
+    if (isSupabaseConfigured) {
+      const prevPaths = collectSaquMediaPaths(prevContent);
+      const nextPaths = collectSaquMediaPaths(nextContent);
+      const removedPaths = Array.from(prevPaths).filter(
+        (path) => !nextPaths.has(path)
+      );
+      if (removedPaths.length > 0) {
+        try {
+          const res = await deleteMediaFilesFromSupabase(removedPaths);
+          deletedFilesCount = res.deletedCount || 0;
+        } catch {
+          // Jangan menggagalkan proses simpan konten jika cleanup storage gagal sesaat
+        }
+      }
+    }
+
+    return { deletedFilesCount };
   }, []);
 
   const resetSection = useCallback(async (sectionKey) => {
+    const prevContent = contentRef.current;
+    const nextContent = {
+      ...prevContent,
+      [sectionKey]: DEFAULT_SITE_CONTENT[sectionKey],
+    };
+
     if (isSupabaseConfigured) {
       await deleteSiteSection(sectionKey);
     } else {
@@ -146,10 +186,27 @@ export function ContentProvider({ children }) {
       writeLocalOverrides(currentOverrides);
     }
 
-    setContent((prev) => ({
-      ...prev,
-      [sectionKey]: DEFAULT_SITE_CONTENT[sectionKey],
-    }));
+    contentRef.current = nextContent;
+    setContent(nextContent);
+
+    let deletedFilesCount = 0;
+    if (isSupabaseConfigured) {
+      const prevPaths = collectSaquMediaPaths(prevContent);
+      const nextPaths = collectSaquMediaPaths(nextContent);
+      const removedPaths = Array.from(prevPaths).filter(
+        (path) => !nextPaths.has(path)
+      );
+      if (removedPaths.length > 0) {
+        try {
+          const res = await deleteMediaFilesFromSupabase(removedPaths);
+          deletedFilesCount = res.deletedCount || 0;
+        } catch {
+          // Abaikan jika cleanup gagal sesaat
+        }
+      }
+    }
+
+    return { deletedFilesCount };
   }, []);
 
   const uploadImage = useCallback(async (file, folder = 'general') => {
@@ -157,6 +214,29 @@ export function ContentProvider({ children }) {
       return uploadMediaToSupabase(file, folder);
     }
     return fileToCompressedDataUrl(file);
+  }, []);
+
+  // Hapus langsung dari Supabase Storage jika foto baru saja diunggah di draft (belum dipakai live)
+  const deleteImageIfUnused = useCallback(async (url) => {
+    if (!isSupabaseConfigured || !url) return { deleted: false };
+    const path = extractSaquMediaPath(url);
+    if (!path) return { deleted: false };
+
+    const livePaths = collectSaquMediaPaths(contentRef.current);
+    if (livePaths.has(path)) {
+      return { deleted: false, deferredUntilSave: true };
+    }
+
+    try {
+      const res = await deleteMediaFilesFromSupabase([path]);
+      return { deleted: res.deletedCount > 0 };
+    } catch {
+      return { deleted: false };
+    }
+  }, []);
+
+  const cleanupUnusedMedia = useCallback(async () => {
+    return cleanupUnusedSaquMedia(contentRef.current);
   }, []);
 
   const getWhatsAppUrl = useCallback(
@@ -176,6 +256,8 @@ export function ContentProvider({ children }) {
         resetSection,
         refreshContent,
         uploadImage,
+        deleteImageIfUnused,
+        cleanupUnusedMedia,
         getWhatsAppUrl,
       }}
     >

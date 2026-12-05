@@ -1,8 +1,44 @@
-import { CheckCircle2, CloudOff, Database } from 'lucide-react';
+import { useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  CloudOff,
+  Database,
+  Loader2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { SectionCard } from '@/components/admin/AdminField';
+import Button from '@/components/common/Button';
+import { useSiteContent } from '@/context/ContentContext';
 import { isSupabaseConfigured } from '@/services/supabase';
+import { formatFileSize } from '@/utils/imageOptimizer';
 
 export default function SupabaseGuidePanel() {
+  const { cleanupUnusedMedia } = useSiteContent();
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanResult, setCleanResult] = useState(null);
+  const [cleanError, setCleanError] = useState('');
+
+  const handleCleanup = async () => {
+    const confirmed = window.confirm(
+      'Pindai bucket saqu-media dan hapus semua foto lama yang tidak terpakai lagi di halaman website?'
+    );
+    if (!confirmed) return;
+
+    setCleaning(true);
+    setCleanError('');
+    setCleanResult(null);
+    try {
+      const res = await cleanupUnusedMedia();
+      setCleanResult(res);
+    } catch (err) {
+      setCleanError(err?.message || 'Gagal membersihkan file tidak terpakai.');
+    } finally {
+      setCleaning(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionCard
@@ -38,6 +74,68 @@ export default function SupabaseGuidePanel() {
           </div>
         </div>
       </SectionCard>
+
+      {isSupabaseConfigured && (
+        <SectionCard
+          title="Perawatan Penyimpanan Foto (saqu-media)"
+          subtitle="Foto yang diganti atau dihapus otomatis dibersihkan saat Anda klik Simpan Perubahan"
+          action={
+            <Button
+              type="button"
+              variant="primary"
+              disabled={cleaning}
+              onClick={handleCleanup}
+              className="px-4 py-2 text-xs"
+            >
+              {cleaning ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Trash2 size={14} />
+              )}
+              {cleaning ? 'Memindai...' : 'Bersihkan Foto Tidak Terpakai'}
+            </Button>
+          }
+        >
+          <div className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4 text-xs leading-relaxed text-slate-600">
+            <p className="font-semibold text-slate-800">
+              Auto-Hapus Aktif di Bucket <code>saqu-media</code>
+            </p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              <li>
+                Foto yang baru saja salah upload lalu klik <strong>Hapus Foto</strong>{' '}
+                atau ditimpa akan langsung terhapus otomatis dari Storage.
+              </li>
+              <li>
+                Foto lama yang diganti atau kartunya dihapus akan otomatis terhapus
+                dari Storage begitu Anda klik <strong>Simpan Perubahan</strong>.
+              </li>
+              <li>
+                Gunakan tombol <strong>Bersihkan Foto Tidak Terpakai</strong> di
+                kanan atas untuk menghapus sisa foto lama yang sempat menumpuk
+                sebelumnya.
+              </li>
+            </ul>
+          </div>
+
+          {cleanResult && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#4FC359]/50 bg-[#EEF8EF] px-4 py-3 text-xs font-semibold text-[#25612B]">
+              <Sparkles size={15} className="mt-0.5 shrink-0 text-[#37853F]" />
+              <span>
+                {cleanResult.deletedCount > 0
+                  ? `Berhasil menghapus ${cleanResult.deletedCount} foto tidak terpakai dari ${cleanResult.totalScanned} file (menghemat ${formatFileSize(cleanResult.totalBytesFreed)}).`
+                  : `Storage sudah bersih! Seluruh ${cleanResult.totalScanned} file di saqu-media sedang aktif terpakai.`}
+              </span>
+            </div>
+          )}
+
+          {cleanError && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{cleanError}</span>
+            </div>
+          )}
+        </SectionCard>
+      )}
 
       <SectionCard
         title="Cara Menghubungkan Supabase (4 Langkah)"

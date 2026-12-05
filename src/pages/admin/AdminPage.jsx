@@ -141,14 +141,17 @@ export default function AdminPage() {
   };
 
   const handleSave = async () => {
-    if (activeTab === 'supabase') return;
+    if (activeTab === 'supabase' || activeTab === 'gemini') return;
     setSaving(true);
     try {
-      await saveSection(activeTab, drafts[activeTab]);
+      const result = await saveSection(activeTab, drafts[activeTab]);
+      const deletedCount = result?.deletedFilesCount || 0;
       showToast(
         'success',
         isSupabaseConfigured
-          ? 'Perubahan berhasil disimpan ke Supabase dan langsung live!'
+          ? deletedCount > 0
+            ? `Perubahan disimpan ke Supabase & ${deletedCount} foto lama otomatis dihapus!`
+            : 'Perubahan berhasil disimpan ke Supabase dan langsung live!'
           : 'Perubahan tersimpan di preview lokal browser ini.'
       );
     } catch (error) {
@@ -162,7 +165,7 @@ export default function AdminPage() {
   };
 
   const handleReset = async () => {
-    if (activeTab === 'supabase') return;
+    if (activeTab === 'supabase' || activeTab === 'gemini') return;
     const confirmed = window.confirm(
       'Kembalikan semua konten pada halaman ini ke pengaturan awal?'
     );
@@ -170,8 +173,14 @@ export default function AdminPage() {
 
     setSaving(true);
     try {
-      await resetSection(activeTab);
-      showToast('success', 'Konten halaman dikembalikan ke default.');
+      const result = await resetSection(activeTab);
+      const deletedCount = result?.deletedFilesCount || 0;
+      showToast(
+        'success',
+        deletedCount > 0
+          ? `Konten dikembalikan ke default & ${deletedCount} foto lama otomatis dihapus.`
+          : 'Konten halaman dikembalikan ke default.'
+      );
     } catch (error) {
       showToast('error', error?.message || 'Gagal mereset konten.');
     } finally {

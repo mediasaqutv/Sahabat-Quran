@@ -170,7 +170,7 @@ export function ImageUploadField({
 }) {
   const inputRef = useRef(null);
   const dragDepthRef = useRef(0);
-  const { uploadImage } = useSiteContent();
+  const { uploadImage, deleteImageIfUnused } = useSiteContent();
   const [uploadStage, setUploadStage] = useState(''); // '' | 'converting' | 'uploading'
   const [isDragging, setIsDragging] = useState(false);
   const [convertInfo, setConvertInfo] = useState(null);
@@ -187,6 +187,7 @@ export function ImageUploadField({
       return;
     }
 
+    const previousUrl = value;
     setUploadStage('converting');
     setError('');
     setConvertInfo(null);
@@ -200,6 +201,9 @@ export function ImageUploadField({
       setUploadStage('uploading');
       const url = await uploadImage(optimized.file, folder);
       onChange(url);
+      if (previousUrl && previousUrl !== url) {
+        deleteImageIfUnused(previousUrl);
+      }
       setConvertInfo({
         format: optimized.format,
         convertedFromHeic: optimized.convertedFromHeic,
@@ -333,9 +337,11 @@ export function ImageUploadField({
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
+                  const previousUrl = value;
                   onChange('');
                   setConvertInfo(null);
                   setError('');
+                  deleteImageIfUnused(previousUrl);
                 }}
                 title="Hapus gambar yang terunggah"
                 className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white cursor-pointer"
