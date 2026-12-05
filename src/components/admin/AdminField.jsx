@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Loader2, Plus, Sparkles, Upload } from 'lucide-react';
+import { ImagePlus, Loader2, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { useSiteContent } from '@/context/ContentContext';
 import { requestAutoGenerate } from '@/services/aiGenerate';
 
@@ -156,13 +156,19 @@ export function ImageUploadField({
   label = 'Foto',
 }) {
   const inputRef = useRef(null);
+  const dragDepthRef = useRef(0);
   const { uploadImage } = useSiteContent();
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
 
-  const handleFile = async (event) => {
-    const file = event.target.files?.[0];
+  const processFile = async (file) => {
     if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setError('Format file harus berupa gambar (JPG, PNG, WebP, dll).');
+      return;
+    }
+
     setUploading(true);
     setError('');
     try {
@@ -172,52 +178,146 @@ export function ImageUploadField({
       setError(err?.message || 'Gagal mengunggah gambar.');
     } finally {
       setUploading(false);
-      event.target.value = '';
     }
   };
 
+  const handleFileInput = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    await processFile(file);
+  };
+
+  const handleDragEnter = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const handleDragOver = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    if (uploading) return;
+    const file = event.dataTransfer?.files?.[0];
+    await processFile(file);
+  };
+
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-3">
-        {value && (
-          <img
-            src={value}
-            alt={label}
-            className="h-16 w-24 shrink-0 rounded-xl border border-[#D5EBD7] object-cover"
-          />
-        )}
-        <div className="flex min-w-[200px] flex-1 flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#37853F]/30 bg-[#EEF8EF] px-3 py-1.5 text-xs font-semibold text-[#37853F] transition-colors hover:bg-[#37853F] hover:text-white cursor-pointer disabled:opacity-60"
-            >
-              {uploading ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Upload size={14} />
-              )}
-              {uploading ? 'Mengunggah...' : 'Upload Foto'}
-            </button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFile}
-              className="hidden"
+    <div className="space-y-2">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => !uploading && inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`relative flex flex-wrap items-center gap-3 rounded-xl border-2 border-dashed p-3 transition-all cursor-pointer ${
+          isDragging
+            ? 'border-[#37853F] bg-[#EEF8EF] ring-2 ring-[#4FC359]/30'
+            : 'border-[#C8E4CB] bg-white hover:border-[#4FC359] hover:bg-[#F7FBF7]'
+        } ${uploading ? 'pointer-events-none opacity-75' : ''}`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileInput}
+          className="hidden"
+        />
+
+        {value ? (
+          <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-[#D5EBD7] bg-[#EEF8EF]">
+            <img
+              src={value}
+              alt={label}
+              className="h-full w-full object-cover"
             />
+            {uploading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-white/75">
+                <Loader2 size={18} className="animate-spin text-[#37853F]" />
+              </div>
+            )}
           </div>
-          <TextInput
-            type="text"
-            value={value || ''}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="Atau tempel URL gambar..."
-            className="py-1.5 text-xs"
-          />
+        ) : (
+          <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-[#D5EBD7] bg-[#EEF8EF]/70 text-[#37853F]">
+            {uploading ? (
+              <Loader2 size={20} className="animate-spin" />
+            ) : (
+              <ImagePlus size={20} />
+            )}
+          </div>
+        )}
+
+        <div className="min-w-[160px] flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#EEF8EF] px-2.5 py-1 text-xs font-semibold text-[#25612B]">
+              {uploading ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Upload size={13} />
+              )}
+              {uploading
+                ? 'Mengunggah...'
+                : isDragging
+                  ? 'Lepas Foto di Sini'
+                  : 'Drag & Drop atau Pilih Foto'}
+            </span>
+
+            {value && !uploading && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onChange('');
+                  setError('');
+                }}
+                title="Hapus gambar yang terunggah"
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white cursor-pointer"
+              >
+                <Trash2 size={12} />
+                Hapus Foto
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {isDragging
+              ? 'Lepaskan file gambar untuk langsung mengganti foto ini.'
+              : 'Seret file JPG/PNG/WebP ke kotak ini atau klik untuk pilih.'}
+          </p>
         </div>
       </div>
+
+      <TextInput
+        type="text"
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Atau tempel URL gambar..."
+        className="py-1.5 text-xs"
+      />
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
     </div>
   );

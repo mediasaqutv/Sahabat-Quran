@@ -54,6 +54,15 @@
   transform: translate3d(0, 0, 0);
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Soft radial feather mask for realistic volumetric cloud banks */
 .cloud-mask {
   -webkit-mask-image: radial-gradient(

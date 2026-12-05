@@ -196,7 +196,7 @@ export default function GalleryEditor({ data, onChange }) {
       {subTab === 'photos' && (
         <SectionCard
           title={`Daftar Foto Gallery (${data.photos.length})`}
-          subtitle="Upload foto baru atau ubah judul & kategori secara cepat"
+          subtitle="Drag & drop foto baru atau ubah judul & kategori secara cepat"
           action={
             <button
               type="button"
