@@ -23,9 +23,9 @@ export default function HeroSection() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const { containerRef, targetRef } = useSectionParallax({
-    speed: 0.35,
-    scale: 1.16,
-    maxOffset: 110,
+    speed: 0.28,
+    scale: 1.06,
+    maxOffset: 55,
   });
 
   useEffect(() => {
@@ -53,14 +53,14 @@ export default function HeroSection() {
     <section
       id="hero"
       ref={containerRef}
-      className="relative flex min-h-screen items-center overflow-hidden bg-gradient-to-br from-[#235B29] via-[#37853F] to-[#4FC359] pt-28 pb-16 lg:bg-none lg:pt-24"
+      className="relative flex min-h-screen items-center overflow-hidden bg-gradient-to-br from-[#1E5324] via-[#2F7537] to-[#37853F] pt-28 pb-16 lg:pt-24"
     >
-      {/* Desktop/Landscape Only: Parallax Full-Bleed Background Slideshow */}
+      {/* Desktop/Landscape Only: Parallax Background Slideshow (mulai dari area kanan agar tidak mentok kiri / terhalang tulisan) */}
       {total > 0 && (
         <div
           ref={targetRef}
           aria-hidden="true"
-          className="parallax-gpu pointer-events-none absolute -inset-y-36 inset-x-0 z-0 hidden lg:block"
+          className="parallax-gpu pointer-events-none absolute -inset-y-16 right-0 left-[34%] z-0 hidden lg:block xl:left-[36%]"
         >
           <div
             className="flex h-full w-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -75,7 +75,7 @@ export default function HeroSection() {
                   src={slide.image}
                   alt={slide.label}
                   className={`h-full w-full object-cover object-center transition-transform duration-[5000ms] ease-linear ${
-                    idx === safeIndex ? 'scale-106' : 'scale-100'
+                    idx === safeIndex ? 'scale-[1.03]' : 'scale-100'
                   }`}
                 />
               </div>
@@ -84,13 +84,13 @@ export default function HeroSection() {
         </div>
       )}
 
-      {/* Desktop/Landscape Only: Brand Green Gradient Overlay */}
+      {/* Desktop/Landscape Only: Gradasi Hijau Menyatu Halus dari Kiri ke Foto Kanan */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-10 hidden lg:block"
         style={{
           background:
-            'linear-gradient(90deg, rgba(30, 83, 36, 0.94) 0%, rgba(55, 133, 63, 0.76) 38%, rgba(79, 195, 89, 0.22) 64%, rgba(79, 195, 89, 0) 86%)',
+            'linear-gradient(90deg, rgba(28, 79, 34, 1) 0%, rgba(44, 111, 51, 1) 33%, rgba(55, 133, 63, 0.88) 40%, rgba(79, 195, 89, 0.28) 50%, rgba(79, 195, 89, 0) 60%)',
         }}
       />
       <div
@@ -106,26 +106,30 @@ export default function HeroSection() {
       <ParallaxLayer
         speed={-0.16}
         maxOffset={90}
-        className="pointer-events-none absolute -top-10 left-1/4 z-10 h-72 w-72 rounded-full bg-[#D0B566]/20 blur-3xl sm:h-96 sm:w-96"
+        className="pointer-events-none absolute -top-10 left-1/4 z-10 h-72 w-72 rounded-full bg-[#D0B566]/18 blur-3xl sm:h-96 sm:w-96"
       />
 
       {/* Foreground Content */}
       <div className="relative z-20 w-full">
         <Container className="text-left">
-          <ParallaxLayer speed={-0.07} maxOffset={50} className="max-w-3xl">
+          <ParallaxLayer
+            speed={-0.07}
+            maxOffset={50}
+            className="max-w-xl lg:max-w-[44%] xl:max-w-[43%]"
+          >
             <span className="inline-flex items-center gap-2 rounded-full border border-[#D0B566]/65 bg-white/12 px-4 py-1.5 text-xs font-semibold tracking-wider text-white uppercase backdrop-blur-md">
               <BookOpen size={14} className="text-[#D0B566]" />
               {hero.badge}
             </span>
 
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.1rem] xl:text-[3.6rem]">
               {hero.titlePrefix}{' '}
               <span className="font-serif font-normal italic text-[#D0B566]">
                 {hero.titleHighlight}
               </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-white/90 sm:text-lg lg:text-base xl:text-[17px]">
               {hero.subtitle}
             </p>
 
