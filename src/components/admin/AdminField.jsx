@@ -1,7 +1,20 @@
 import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useSiteContent } from '@/context/ContentContext';
 import { requestAutoGenerate } from '@/services/aiGenerate';
+import {
+  formatFileSize,
+  isSupportedImageFile,
+  optimizeImageFile,
+} from '@/utils/imageOptimizer';
 
 export function SubTabBar({ tabs, activeKey, onChange, rightAction }) {
   return (
@@ -158,26 +171,45 @@ export function ImageUploadField({
   const inputRef = useRef(null);
   const dragDepthRef = useRef(0);
   const { uploadImage } = useSiteContent();
-  const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState(''); // '' | 'converting' | 'uploading'
   const [isDragging, setIsDragging] = useState(false);
+  const [convertInfo, setConvertInfo] = useState(null);
   const [error, setError] = useState('');
+
+  const uploading = Boolean(uploadStage);
 
   const processFile = async (file) => {
     if (!file) return;
-    if (!file.type?.startsWith('image/')) {
-      setError('Format file harus berupa gambar (JPG, PNG, WebP, dll).');
+    if (!isSupportedImageFile(file)) {
+      setError(
+        'Format file harus berupa gambar (JPG, PNG, WebP, BMP, atau HEIC iPhone).'
+      );
       return;
     }
 
-    setUploading(true);
+    setUploadStage('converting');
     setError('');
+    setConvertInfo(null);
     try {
-      const url = await uploadImage(file, folder);
+      const optimized = await optimizeImageFile(file, {
+        maxSizeMB: 1,
+        maxDimension: 1920,
+        preferWebp: true,
+      });
+
+      setUploadStage('uploading');
+      const url = await uploadImage(optimized.file, folder);
       onChange(url);
+      setConvertInfo({
+        format: optimized.format,
+        convertedFromHeic: optimized.convertedFromHeic,
+        originalSize: optimized.originalSize,
+        optimizedSize: optimized.optimizedSize,
+      });
     } catch (err) {
-      setError(err?.message || 'Gagal mengunggah gambar.');
+      setError(err?.message || 'Gagal mengonversi atau mengunggah gambar.');
     } finally {
-      setUploading(false);
+      setUploadStage('');
     }
   };
 
@@ -244,7 +276,7 @@ export function ImageUploadField({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           onChange={handleFileInput}
           className="hidden"
         />
@@ -280,11 +312,13 @@ export function ImageUploadField({
               ) : (
                 <Upload size={13} />
               )}
-              {uploading
-                ? 'Mengunggah...'
-                : isDragging
-                  ? 'Lepas Foto di Sini'
-                  : 'Drag & Drop atau Pilih Foto'}
+              {uploadStage === 'converting'
+                ? 'Mengonversi & kompres ≤ 1 MB...'
+                : uploadStage === 'uploading'
+                  ? 'Mengunggah...'
+                  : isDragging
+                    ? 'Lepas Foto di Sini'
+                    : 'Drag & Drop atau Pilih Foto'}
             </span>
 
             {value && !uploading && (
@@ -293,6 +327,7 @@ export function ImageUploadField({
                 onClick={(event) => {
                   event.stopPropagation();
                   onChange('');
+                  setConvertInfo(null);
                   setError('');
                 }}
                 title="Hapus gambar yang terunggah"
@@ -305,16 +340,32 @@ export function ImageUploadField({
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
             {isDragging
-              ? 'Lepaskan file gambar untuk langsung mengganti foto ini.'
-              : 'Seret file JPG/PNG/WebP ke kotak ini atau klik untuk pilih.'}
+              ? 'Lepaskan file gambar untuk langsung dikonversi ke WebP ≤ 1 MB.'
+              : 'Auto convert WebP & kompres ≤ 1 MB (mendukung JPG, PNG, WebP, HEIC iPhone).'}
           </p>
         </div>
       </div>
 
+      {convertInfo && (
+        <p className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5EBD7] bg-[#EEF8EF] px-2.5 py-1 text-[11px] font-semibold text-[#25612B]">
+          <CheckCircle2 size={12} className="shrink-0 text-[#37853F]" />
+          <span>
+            {convertInfo.convertedFromHeic
+              ? `HEIC → ${convertInfo.format}`
+              : `Auto ${convertInfo.format}`}{' '}
+            • {formatFileSize(convertInfo.originalSize)} →{' '}
+            {formatFileSize(convertInfo.optimizedSize)}
+          </span>
+        </p>
+      )}
+
       <TextInput
         type="text"
         value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setConvertInfo(null);
+        }}
         placeholder="Atau tempel URL gambar..."
         className="py-1.5 text-xs"
       />

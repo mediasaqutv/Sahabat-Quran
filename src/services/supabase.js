@@ -100,6 +100,7 @@ export async function uploadMediaToSupabase(file, folder = 'uploads') {
     .from(MEDIA_BUCKET)
     .upload(filePath, file, {
       cacheControl: '3600',
+      contentType: file.type || undefined,
       upsert: false,
     });
 
