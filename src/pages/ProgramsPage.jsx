@@ -10,8 +10,7 @@ import Button from '@/components/common/Button';
 import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import CtaSection from '@/components/sections/CtaSection';
-import { PROGRAM_DETAILS } from '@/data/homeContent';
-import { getWhatsAppUrl } from '@/data/contact';
+import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import pavilionBg from '@/assets/images/pavilion-bg.jpg';
 
@@ -23,15 +22,17 @@ const ICONS = {
 
 export default function ProgramsPage() {
   useDocumentTitle('Program Pendidikan');
+  const { content, getWhatsAppUrl } = useSiteContent();
+  const { header, items } = content.programs;
 
   return (
     <>
       <ParallaxHeader
         id="header-program"
         image={pavilionBg}
-        badge="Program Pendidikan Sahabat Qur'an"
-        title="Tahsin, Pesantren Tahfizh & PKBM Paket A, B, C"
-        subtitle="Program pembelajaran terpadu untuk anak-anak, remaja, santri mukim, hingga masyarakat umum dengan bimbingan terarah."
+        badge={header.badge}
+        title={header.title}
+        subtitle={header.subtitle}
       />
 
       {/* Quick Anchor Bar */}
@@ -40,9 +41,9 @@ export default function ProgramsPage() {
           <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
             Lompat ke:
           </span>
-          {PROGRAM_DETAILS.map((program) => (
+          {(items || []).map((program, idx) => (
             <a
-              key={program.id}
+              key={program.id || idx}
               href={`#${program.id}`}
               className="rounded-full border border-[#D5EBD7] bg-white px-4 py-1.5 text-xs font-semibold text-[#37853F] transition-colors hover:border-[#37853F] hover:bg-[#EEF8EF]"
             >
@@ -54,13 +55,13 @@ export default function ProgramsPage() {
 
       {/* Program Detail Sections */}
       <div className="divide-y divide-[#EEF8EF] bg-white">
-        {PROGRAM_DETAILS.map((program, idx) => {
+        {(items || []).map((program, idx) => {
           const Icon = ICONS[program.id] || BookOpen;
           const isEven = idx % 2 === 1;
 
           return (
             <section
-              key={program.id}
+              key={program.id || idx}
               id={program.id}
               className={`scroll-mt-24 py-20 sm:py-24 ${
                 isEven ? 'bg-[#F8FCF8]' : 'bg-white'
@@ -85,7 +86,7 @@ export default function ProgramsPage() {
 
                     <div className="mt-7">
                       <a
-                        href={getWhatsAppUrl(program.queryValue)}
+                        href={getWhatsAppUrl(program.queryValue || program.title)}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -99,9 +100,9 @@ export default function ProgramsPage() {
 
                   <RevealOnScroll delay={100} className="space-y-6 lg:col-span-7">
                     <div className="grid gap-5 sm:grid-cols-2">
-                      {program.tracks.map((track) => (
+                      {(program.tracks || []).map((track, tIdx) => (
                         <div
-                          key={track.name}
+                          key={tIdx}
                           className="relative overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white p-6 shadow-sm"
                         >
                           <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#37853F] to-[#4FC359]" />
@@ -120,9 +121,9 @@ export default function ProgramsPage() {
                         Keunggulan Program
                       </p>
                       <ul className="mt-4 space-y-2.5">
-                        {program.benefits.map((benefit) => (
+                        {(program.benefits || []).map((benefit, bIdx) => (
                           <li
-                            key={benefit}
+                            key={bIdx}
                             className="flex items-start gap-2.5 text-sm text-slate-700"
                           >
                             <CheckCircle2

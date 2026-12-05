@@ -9,7 +9,7 @@ import {
 import Container from '@/components/common/Container';
 import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
-import { FEATURE_ITEMS } from '@/data/homeContent';
+import { useSiteContent } from '@/context/ContentContext';
 
 const ICONS = {
   tahsin: BookOpen,
@@ -18,12 +18,14 @@ const ICONS = {
 };
 
 export default function FeaturesSection() {
+  const { content } = useSiteContent();
+  const section = content.home.features;
+
   return (
     <section
       id="program"
       className="relative scroll-mt-16 overflow-hidden bg-white py-24 sm:py-32"
     >
-      {/* Decorative parallax light accents */}
       <ParallaxLayer
         speed={-0.14}
         maxOffset={80}
@@ -40,26 +42,25 @@ export default function FeaturesSection() {
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.2em] text-[#37853F] uppercase">
               <span className="h-2 w-2 rounded-full bg-[#D0B566]" />
-              Program Pendidikan Sahabat Qur&apos;an
+              {section.eyebrow}
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Tiga Pilar Pendidikan Terpadu untuk Semua Usia
+              {section.title}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-slate-600">
-              Dirancang untuk menemani perjalanan belajar Al-Qur’an sekaligus
-              memenuhi kebutuhan pendidikan kesetaraan resmi secara selaras.
+              {section.description}
             </p>
           </div>
         </RevealOnScroll>
 
         <div className="mt-14 grid gap-6 md:grid-cols-3 md:gap-8">
-          {FEATURE_ITEMS.map((item, idx) => {
+          {section.items.map((item, idx) => {
             const Icon = ICONS[item.id] || BookOpen;
 
             return (
               <ParallaxLayer
-                key={item.id}
-                speed={item.parallaxSpeed}
+                key={item.id || idx}
+                speed={item.parallaxSpeed ?? (idx === 1 ? -0.05 : 0.05)}
                 maxOffset={36}
                 className="h-full"
               >
@@ -84,9 +85,9 @@ export default function FeaturesSection() {
                     </p>
 
                     <ul className="mt-5 space-y-2.5 border-t border-[#EEF8EF] pt-5">
-                      {item.highlights.map((point) => (
+                      {(item.highlights || []).map((point, pIdx) => (
                         <li
-                          key={point}
+                          key={pIdx}
                           className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600"
                         >
                           <CheckCircle2
@@ -100,7 +101,7 @@ export default function FeaturesSection() {
 
                     <div className="mt-auto pt-6">
                       <Link
-                        to={item.href}
+                        to={item.href || '/program'}
                         className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#37853F] transition-colors hover:text-[#4FC359]"
                       >
                         Detail Program

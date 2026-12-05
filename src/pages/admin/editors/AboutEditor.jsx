@@ -1,0 +1,122 @@
+import { Plus, Trash2 } from 'lucide-react';
+import {
+  Field,
+  SectionCard,
+  TextArea,
+  TextInput,
+} from '@/components/admin/AdminField';
+
+export default function AboutEditor({ data, onChange }) {
+  const updateHeader = (field, value) =>
+    onChange({ ...data, header: { ...data.header, [field]: value } });
+
+  const updateValue = (idx, field, value) => {
+    const next = data.values.map((item, i) =>
+      i === idx ? { ...item, [field]: value } : item
+    );
+    onChange({ ...data, values: next });
+  };
+
+  const addValue = () => {
+    onChange({
+      ...data,
+      values: [
+        ...data.values,
+        { title: 'Nilai Baru', description: '' },
+      ],
+    });
+  };
+
+  const removeValue = (idx) => {
+    onChange({
+      ...data,
+      values: data.values.filter((_, i) => i !== idx),
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionCard
+        title="Header Halaman Tentang"
+        subtitle="Banner atas halaman /tentang"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Badge">
+            <TextInput
+              value={data.header.badge}
+              onChange={(e) => updateHeader('badge', e.target.value)}
+            />
+          </Field>
+          <Field label="Judul Halaman">
+            <TextInput
+              value={data.header.title}
+              onChange={(e) => updateHeader('title', e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field label="Deskripsi">
+          <TextArea
+            rows={2}
+            value={data.header.subtitle}
+            onChange={(e) => updateHeader('subtitle', e.target.value)}
+          />
+        </Field>
+      </SectionCard>
+
+      <SectionCard
+        title={`Kartu Visi, Misi & Nilai (${data.values.length})`}
+        subtitle="Poin-poin utama profil Sahabat Qur'an"
+        action={
+          <button
+            type="button"
+            onClick={addValue}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#EEF8EF] px-3 py-1.5 text-xs font-semibold text-[#37853F] hover:bg-[#37853F] hover:text-white cursor-pointer"
+          >
+            <Plus size={14} /> Tambah Kartu
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          {data.values.map((item, idx) => (
+            <div
+              key={idx}
+              className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-bold text-[#B39644]">
+                  Kartu #{idx + 1}
+                </span>
+                {data.values.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeValue(idx)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                  >
+                    <Trash2 size={13} /> Hapus
+                  </button>
+                )}
+              </div>
+              <div className="space-y-3">
+                <Field label="Judul Kartu">
+                  <TextInput
+                    value={item.title}
+                    onChange={(e) => updateValue(idx, 'title', e.target.value)}
+                  />
+                </Field>
+                <Field label="Isi Penjelasan">
+                  <TextArea
+                    rows={3}
+                    value={item.description}
+                    onChange={(e) =>
+                      updateValue(idx, 'description', e.target.value)
+                    }
+                  />
+                </Field>
+              </div>
+            </div>
+          ))}
+        </div>
+      </SectionCard>
+    </div>
+  );
+}

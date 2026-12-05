@@ -10,7 +10,7 @@ import {
 import { TransitionLink as Link } from '@/components/common/TransitionLink';
 import Container from '@/components/common/Container';
 import { NAV_LINKS } from '@/data/navigation';
-import { CONTACT_INFO, getWhatsAppUrl } from '@/data/contact';
+import { useSiteContent } from '@/context/ContentContext';
 import logoSaqu from '@/assets/images/logo-saqu.jpg';
 
 const SOCIAL_ICONS = {
@@ -21,6 +21,9 @@ const SOCIAL_ICONS = {
 
 export default function Footer() {
   const year = new Date().getFullYear();
+  const { content, getWhatsAppUrl } = useSiteContent();
+  const contactInfo = content.contact.info;
+  const footerDesc = content.contact.footerDescription;
 
   return (
     <footer className="border-t border-[#D0B566]/40 bg-gradient-to-br from-[#235B29] via-[#37853F] to-[#4FC359] text-white">
@@ -41,9 +44,7 @@ export default function Footer() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/85">
-              Lembaga pendidikan Al-Qur’an dan kesetaraan yang menaungi Tahsin
-              Anak-Anak &amp; Dewasa, Pesantren Tahfizh, serta PKBM Paket A, B,
-              dan C.
+              {footerDesc}
             </p>
 
             <div className="mt-6">
@@ -51,11 +52,11 @@ export default function Footer() {
                 Media Sosial
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                {CONTACT_INFO.socials.map((social) => {
+                {(contactInfo.socials || []).map((social, idx) => {
                   const Icon = SOCIAL_ICONS[social.name] || Instagram;
                   return (
                     <a
-                      key={social.name}
+                      key={social.name || idx}
                       href={social.href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -72,7 +73,7 @@ export default function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="WhatsApp"
-                  title={`WhatsApp (${CONTACT_INFO.whatsappDisplay})`}
+                  title={`WhatsApp (${contactInfo.whatsappDisplay})`}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#D0B566] hover:bg-[#D0B566] hover:text-[#1D3B1F]"
                 >
                   <MessageCircle size={17} />
@@ -91,19 +92,20 @@ export default function Footer() {
                 size={18}
                 className="mt-0.5 shrink-0 text-[#D0B566]"
               />
-              <p>{CONTACT_INFO.address}</p>
+              <p>{contactInfo.address}</p>
             </div>
-            {/* Peta Lokasi */}
-            <div className="mt-4 overflow-hidden rounded-xl border border-white/25 bg-white/10 shadow-md">
-              <iframe
-                title="Peta Lokasi Pesantren Sahabat Qur'an"
-                src={CONTACT_INFO.mapsEmbedUrl}
-                className="h-32 w-full border-0"
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-              /> 
-            </div>
+            {contactInfo.mapsEmbedUrl && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-white/25 bg-white/10 shadow-md">
+                <iframe
+                  title="Peta Lokasi Pesantren Sahabat Qur'an"
+                  src={contactInfo.mapsEmbedUrl}
+                  className="h-32 w-full border-0"
+                  allowFullScreen=""
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            )}
           </div>
 
           {/* Kontak */}
@@ -123,16 +125,16 @@ export default function Footer() {
                     size={17}
                     className="shrink-0 text-[#D0B566]"
                   />
-                  <span>{CONTACT_INFO.whatsappDisplay}</span>
+                  <span>{contactInfo.whatsappDisplay}</span>
                 </a>
               </li>
               <li>
                 <a
-                  href={`mailto:${CONTACT_INFO.email}`}
+                  href={`mailto:${contactInfo.email}`}
                   className="inline-flex items-center gap-3 transition-colors hover:text-[#D0B566]"
                 >
                   <Mail size={17} className="shrink-0 text-[#D0B566]" />
-                  <span>{CONTACT_INFO.email}</span>
+                  <span>{contactInfo.email}</span>
                 </a>
               </li>
             </ul>
@@ -144,8 +146,8 @@ export default function Footer() {
               Jam Layanan
             </h3>
             <div className="mt-4 space-y-2.5 text-sm text-white/90">
-              {CONTACT_INFO.hoursDetail.map((item) => (
-                <div key={item.day} className="flex items-start gap-2.5">
+              {(contactInfo.hoursDetail || []).map((item, idx) => (
+                <div key={item.day || idx} className="flex items-start gap-2.5">
                   <Clock
                     size={15}
                     className="mt-1 shrink-0 text-[#D0B566]"

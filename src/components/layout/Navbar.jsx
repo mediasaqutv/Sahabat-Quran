@@ -5,13 +5,14 @@ import {
   TransitionNavLink as NavLink,
 } from '@/components/common/TransitionLink';
 import { NAV_LINKS } from '@/data/navigation';
-import { getWhatsAppUrl } from '@/data/contact';
+import { useSiteContent } from '@/context/ContentContext';
 import { useApp } from '@/context/AppContext';
 import { useScrollMetrics } from '@/hooks/useParallax';
 import logoNavbar from '@/assets/images/logo-navbar.png';
 
 export default function Navbar() {
   const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } = useApp();
+  const { getWhatsAppUrl } = useSiteContent();
   const { scrolled } = useScrollMetrics();
   const isSolid = scrolled || isMobileMenuOpen;
 

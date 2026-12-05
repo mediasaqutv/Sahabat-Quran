@@ -2,46 +2,31 @@ import Container from '@/components/common/Container';
 import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
+import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import showcaseBg from '@/assets/images/showcase-bg.jpg';
 
-const VALUES = [
-  {
-    title: "Visi Sahabat Qur'an",
-    description:
-      'Melahirkan generasi yang mencintai Al-Qur’an, fasih membaca dan menjaganya, berakhlak mulia, serta memiliki kesiapan akademik untuk berkontribusi di tengah masyarakat.',
-  },
-  {
-    title: 'Misi Pendidikan',
-    description:
-      'Menyelenggarakan kelas Tahsin Anak-Anak & Dewasa yang ramah pemula, membina santri melalui Pesantren Tahfizh yang terstruktur, serta menyediakan akses pendidikan kesetaraan PKBM Paket A, B, dan C.',
-  },
-  {
-    title: 'Nilai & Pendekatan',
-    description:
-      'Mengutamakan keteladanan adab, pembelajaran yang bertahap dan sabar, komunikasi terbuka bersama wali santri, serta lingkungan belajar yang bersih dan menenangkan.',
-  },
-];
-
 export default function AboutPage() {
   useDocumentTitle('Tentang');
+  const { content } = useSiteContent();
+  const { header, values } = content.about;
 
   return (
     <>
       <ParallaxHeader
         id="header-tentang"
         image={showcaseBg}
-        badge="Tentang Sahabat Qur'an"
-        title="Mengenal Visi & Peran Pendidikan Sahabat Qur'an"
-        subtitle="Sahabat Qur'an hadir memadukan pembinaan Al-Qur’an bagi segala usia dengan pendidikan kesetaraan resmi dalam satu ekosistem belajar yang harmonis."
+        badge={header.badge}
+        title={header.title}
+        subtitle={header.subtitle}
       />
 
       <section id="visi-misi" className="scroll-mt-16 bg-white py-20 sm:py-28">
         <Container>
           <div className="grid gap-6 md:grid-cols-3">
-            {VALUES.map((item, idx) => (
+            {(values || []).map((item, idx) => (
               <ParallaxLayer
-                key={item.title}
+                key={item.title || idx}
                 speed={idx === 1 ? -0.04 : 0.04}
                 maxOffset={28}
               >

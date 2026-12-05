@@ -14,30 +14,31 @@ import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import CtaSection from '@/components/sections/CtaSection';
-import {
-  extractYouTubeId,
-  GALLERY_CATEGORIES,
-  GALLERY_ITEMS,
-  GALLERY_VIDEOS,
-} from '@/data/galleryData';
-import { CONTACT_INFO } from '@/data/contact';
+import { extractYouTubeId } from '@/data/galleryData';
+import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import pavilionBg from '@/assets/images/pavilion-bg.jpg';
 
 export default function GalleryPage() {
   useDocumentTitle('Gallery');
+  const { content } = useSiteContent();
+  const gallery = content.gallery;
+  const photos = gallery.photos || [];
+  const videos = gallery.videos || [];
+  const categories = gallery.categories || ['Semua'];
+
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [playingVideoId, setPlayingVideoId] = useState(null);
 
   const youtubeChannelUrl =
-    CONTACT_INFO.socials.find((item) => item.name === 'YouTube')?.href ||
-    'https://youtube.com';
+    content.contact.info.socials?.find((item) => item.name === 'YouTube')
+      ?.href || 'https://youtube.com';
 
   const filteredItems =
     activeCategory === 'Semua'
-      ? GALLERY_ITEMS
-      : GALLERY_ITEMS.filter((item) => item.category === activeCategory);
+      ? photos
+      : photos.filter((item) => item.category === activeCategory);
 
   const isLightboxOpen =
     lightboxIndex !== null && filteredItems[lightboxIndex] !== undefined;
@@ -83,9 +84,9 @@ export default function GalleryPage() {
     <>
       <ParallaxHeader
         image={pavilionBg}
-        badge="Gallery Sahabat Qur'an"
-        title="Gallery Kegiatan & Lingkungan Belajar"
-        subtitle="Dokumentasi suasana pembelajaran Tahsin Anak-Anak & Dewasa, Pesantren Tahfizh, PKBM Paket A, B, dan C, serta lingkungan belajar yang asri dan menenangkan."
+        badge={gallery.header.badge}
+        title={gallery.header.title}
+        subtitle={gallery.header.subtitle}
       />
 
       <section className="relative overflow-hidden bg-white py-20 sm:py-24">
@@ -103,7 +104,7 @@ export default function GalleryPage() {
         <Container className="relative z-10">
           {/* Category Filter Pills */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {GALLERY_CATEGORIES.map((category) => {
+            {categories.map((category) => {
               const isActive = activeCategory === category;
               return (
                 <button
@@ -128,7 +129,7 @@ export default function GalleryPage() {
           {/* Photo Grid */}
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredItems.map((item, idx) => (
-              <RevealOnScroll key={item.id} delay={(idx % 3) * 80}>
+              <RevealOnScroll key={item.id || idx} delay={(idx % 3) * 80}>
                 <figure className="group relative overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/12">
                   <button
                     type="button"
@@ -178,15 +179,13 @@ export default function GalleryPage() {
               <div className="max-w-2xl">
                 <p className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.2em] text-[#37853F] uppercase">
                   <Youtube size={16} className="text-[#D0B566]" />
-                  Channel YouTube
+                  {gallery.youtubeSection.eyebrow}
                 </p>
                 <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                  Galeri Video &amp; Dokumentasi YouTube
+                  {gallery.youtubeSection.title}
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-                  Saksikan video kegiatan belajar Tahsin, halaqah Pesantren
-                  Tahfizh, serta informasi program PKBM Paket A, B, dan C
-                  Sahabat Qur&apos;an.
+                  {gallery.youtubeSection.description}
                 </p>
               </div>
 
@@ -197,14 +196,14 @@ export default function GalleryPage() {
                 className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#D5EBD7] bg-white px-5 py-2.5 text-xs font-semibold text-[#37853F] shadow-xs transition-all hover:border-[#37853F] hover:bg-[#EEF8EF] md:self-auto"
               >
                 <Youtube size={16} className="text-[#37853F]" />
-                Kunjungi YouTube Kami
+                {gallery.youtubeSection.buttonText}
                 <ArrowUpRight size={14} />
               </a>
             </div>
           </RevealOnScroll>
 
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {GALLERY_VIDEOS.map((video, idx) => {
+            {videos.map((video, idx) => {
               const videoId = extractYouTubeId(video.youtubeUrl);
               const isPlaying = Boolean(videoId) && playingVideoId === video.id;
               const previewThumb = videoId
@@ -212,7 +211,7 @@ export default function GalleryPage() {
                 : video.thumbnail;
 
               return (
-                <RevealOnScroll key={video.id} delay={idx * 90} className="h-full">
+                <RevealOnScroll key={video.id || idx} delay={idx * 90} className="h-full">
                   <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/10">
                     <div className="relative aspect-video w-full overflow-hidden bg-[#153919]">
                       {isPlaying ? (
@@ -240,9 +239,11 @@ export default function GalleryPage() {
                           <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
                             {video.category}
                           </span>
-                          <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-                            {video.duration}
-                          </span>
+                          {video.duration && (
+                            <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                              {video.duration}
+                            </span>
+                          )}
                           <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
                             <Play size={22} className="ml-0.5 fill-white" />
                           </span>
@@ -265,9 +266,11 @@ export default function GalleryPage() {
                           <span className="absolute top-3 left-3 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
                             {video.category}
                           </span>
-                          <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-                            {video.duration}
-                          </span>
+                          {video.duration && (
+                            <span className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                              {video.duration}
+                            </span>
+                          )}
                           <span className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D0B566] bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-xl transition-transform duration-300 group-hover:scale-110">
                             <Play size={22} className="ml-0.5 fill-white" />
                           </span>
@@ -293,7 +296,7 @@ export default function GalleryPage() {
 
       <CtaSection />
 
-      {/* Lightbox Modal (di-render langsung ke document.body agar selalu center di viewport) */}
+      {/* Lightbox Modal */}
       {isLightboxOpen &&
         currentItem &&
         createPortal(
