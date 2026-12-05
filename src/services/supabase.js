@@ -40,6 +40,16 @@ export async function upsertSiteSection(sectionKey, sectionData) {
     throw new Error('Supabase belum dikonfigurasi.');
   }
 
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session) {
+    throw new Error(
+      'Sesi login admin tidak aktif. Silakan klik Keluar lalu login ulang.'
+    );
+  }
+
   const { error } = await supabase.from(TABLE_NAME).upsert(
     {
       key: sectionKey,
@@ -56,6 +66,16 @@ export async function upsertSiteSection(sectionKey, sectionData) {
 
 export async function deleteSiteSection(sectionKey) {
   if (!supabase) return;
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session) {
+    throw new Error(
+      'Sesi login admin tidak aktif. Silakan klik Keluar lalu login ulang.'
+    );
+  }
 
   const { error } = await supabase
     .from(TABLE_NAME)

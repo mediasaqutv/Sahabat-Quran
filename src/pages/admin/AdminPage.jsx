@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   BookOpen,
   CheckCircle2,
   Database,
@@ -339,7 +340,11 @@ export default function AdminPage() {
                   : 'border-red-300 bg-red-600 text-white'
               }`}
             >
-              <CheckCircle2 size={16} className="shrink-0 text-[#D0B566]" />
+              {toast.type === 'success' ? (
+                <CheckCircle2 size={16} className="shrink-0 text-[#D0B566]" />
+              ) : (
+                <AlertCircle size={16} className="shrink-0 text-white" />
+              )}
               <span>{toast.message}</span>
             </div>
           </div>

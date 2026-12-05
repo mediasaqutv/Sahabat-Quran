@@ -10,6 +10,11 @@ create table if not exists public.site_content (
   updated_at timestamptz not null default now()
 );
 
+-- Hak akses tabel (wajib di proyek Supabase terbaru agar role anon & authenticated bisa membaca/menulis)
+grant usage on schema public to anon, authenticated;
+grant select on table public.site_content to anon;
+grant select, insert, update, delete on table public.site_content to authenticated;
+
 -- 2. Aktifkan Row Level Security (RLS)
 alter table public.site_content enable row level security;
 
