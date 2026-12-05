@@ -1,12 +1,29 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { fetchYouTubeMetadata } from './api/youtube-meta.js';
+import { generateFormContent } from './api/ai-generate.js';
 
-function youtubeMetaDevPlugin() {
+function readRequestBody(req) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch {
+        resolve({});
+      }
+    });
+  });
+}
+
+function localApiDevPlugin(geminiApiKey) {
   return {
-    name: 'youtube-meta-dev-api',
+    name: 'saqu-local-dev-api',
     configureServer(server) {
       server.middlewares.use('/api/youtube-meta', async (req, res) => {
         try {
@@ -29,15 +46,47 @@ function youtubeMetaDevPlugin() {
           );
         }
       });
+
+      server.middlewares.use('/api/ai-generate', async (req, res) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Method not allowed' }));
+          return;
+        }
+        try {
+          const payload = await readRequestBody(req);
+          const result = await generateFormContent(payload, geminiApiKey);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify({
+              error: err?.message || 'Gagal melakukan auto generate.',
+            })
+          );
+        }
+      });
     },
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), youtubeMetaDevPlugin()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      localApiDevPlugin(env.GEMINI_API_KEY || ''),
+    ],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
     },
-  },
+  };
 });

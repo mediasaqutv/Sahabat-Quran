@@ -232,7 +232,16 @@ export default function ContactEditor({ data, onChange }) {
             ))}
           </div>
 
-          <Field label="Deskripsi Singkat di Footer">
+          <Field
+            label="Deskripsi Singkat di Footer"
+            autoGen={{
+              fieldType: 'footer_desc',
+              currentValue: data.footerDescription,
+              context: "Footer website Sahabat Qur'an Depok",
+              onResult: (val) =>
+                onChange({ ...data, footerDescription: val }),
+            }}
+          >
             <TextArea
               rows={2}
               value={data.footerDescription}
@@ -259,19 +268,43 @@ export default function ContactEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Badge Header">
+            <Field
+              label="Badge Header"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.header.badge,
+                context: 'Halaman Kontak Sahabat Quran',
+                onResult: (val) => updateHeader('badge', val),
+              }}
+            >
               <TextInput
                 value={data.header.badge}
                 onChange={(e) => updateHeader('badge', e.target.value)}
               />
             </Field>
-            <Field label="Judul Header">
+            <Field
+              label="Judul Header"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.header.title,
+                context: 'Hubungi & Daftar via WhatsApp',
+                onResult: (val) => updateHeader('title', val),
+              }}
+            >
               <TextInput
                 value={data.header.title}
                 onChange={(e) => updateHeader('title', e.target.value)}
               />
             </Field>
-            <Field label="Judul Kartu WhatsApp">
+            <Field
+              label="Judul Kartu WhatsApp"
+              autoGen={{
+                fieldType: 'title',
+                currentValue: data.whatsappCard.title,
+                context: 'Chat Admin WhatsApp Sahabat Quran',
+                onResult: (val) => updateWaCard('title', val),
+              }}
+            >
               <TextInput
                 value={data.whatsappCard.title}
                 onChange={(e) => updateWaCard('title', e.target.value)}
@@ -300,7 +333,15 @@ export default function ContactEditor({ data, onChange }) {
                     </button>
                   )}
                 </div>
-                <Field label="Nama Program">
+                <Field
+                  label="Nama Program"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: prog.label,
+                    context: 'Program pendaftaran WhatsApp',
+                    onResult: (val) => updateWaProgram(idx, 'label', val),
+                  }}
+                >
                   <TextInput
                     value={prog.label}
                     onChange={(e) =>
@@ -308,7 +349,15 @@ export default function ContactEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Keterangan Singkat">
+                <Field
+                  label="Keterangan Singkat"
+                  autoGen={{
+                    fieldType: 'short_description',
+                    currentValue: prog.detail,
+                    context: prog.label,
+                    onResult: (val) => updateWaProgram(idx, 'detail', val),
+                  }}
+                >
                   <TextInput
                     value={prog.detail}
                     onChange={(e) =>

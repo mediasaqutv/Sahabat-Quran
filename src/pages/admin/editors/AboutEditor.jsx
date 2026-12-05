@@ -78,13 +78,29 @@ export default function AboutEditor({ data, onChange }) {
                     </button>
                   )}
                 </div>
-                <Field label="Judul Kartu">
+                <Field
+                  label="Judul Kartu"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: item.title,
+                    context: 'Visi Misi & Nilai Lembaga Sahabat Quran',
+                    onResult: (val) => updateValue(idx, 'title', val),
+                  }}
+                >
                   <TextInput
                     value={item.title}
                     onChange={(e) => updateValue(idx, 'title', e.target.value)}
                   />
                 </Field>
-                <Field label="Isi Penjelasan">
+                <Field
+                  label="Isi Penjelasan"
+                  autoGen={{
+                    fieldType: 'description',
+                    currentValue: item.description,
+                    context: item.title,
+                    onResult: (val) => updateValue(idx, 'description', val),
+                  }}
+                >
                   <TextArea
                     rows={4}
                     value={item.description}
@@ -105,20 +121,44 @@ export default function AboutEditor({ data, onChange }) {
           subtitle="Banner atas halaman /tentang"
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Badge">
+            <Field
+              label="Badge"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.header.badge,
+                context: 'Profil Lembaga Sahabat Quran',
+                onResult: (val) => updateHeader('badge', val),
+              }}
+            >
               <TextInput
                 value={data.header.badge}
                 onChange={(e) => updateHeader('badge', e.target.value)}
               />
             </Field>
-            <Field label="Judul Halaman">
+            <Field
+              label="Judul Halaman"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.header.title,
+                context: 'Tentang Sahabat Quran',
+                onResult: (val) => updateHeader('title', val),
+              }}
+            >
               <TextInput
                 value={data.header.title}
                 onChange={(e) => updateHeader('title', e.target.value)}
               />
             </Field>
           </div>
-          <Field label="Deskripsi">
+          <Field
+            label="Deskripsi"
+            autoGen={{
+              fieldType: 'description',
+              currentValue: data.header.subtitle,
+              context: data.header.title,
+              onResult: (val) => updateHeader('subtitle', val),
+            }}
+          >
             <TextArea
               rows={2}
               value={data.header.subtitle}

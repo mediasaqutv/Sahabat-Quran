@@ -140,7 +140,6 @@ export default function GalleryEditor({ data, onChange }) {
     }
   };
 
-  // Sinkronkan durasi otomatis untuk link YouTube yang sudah ada saat tab Video dibuka
   useEffect(() => {
     if (subTab !== 'videos') return;
     (data.videos || []).forEach((video) => {
@@ -160,7 +159,7 @@ export default function GalleryEditor({ data, onChange }) {
         {
           id: `vid-${Date.now()}`,
           category: selectableCategories[0] || 'Tahsin',
-          title: 'Video Dokumentasi Baru',
+          title: '',
           description: '',
           duration: '',
           youtubeUrl: '',
@@ -193,7 +192,7 @@ export default function GalleryEditor({ data, onChange }) {
     <div>
       <SubTabBar tabs={subTabs} activeKey={subTab} onChange={setSubTab} />
 
-      {/* 1. FOTO GALLERY (Grid 2 kolom ringkas) */}
+      {/* 1. FOTO GALLERY */}
       {subTab === 'photos' && (
         <SectionCard
           title={`Daftar Foto Gallery (${data.photos.length})`}
@@ -235,7 +234,15 @@ export default function GalleryEditor({ data, onChange }) {
                 />
 
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <Field label="Judul Foto">
+                  <Field
+                    label="Judul Foto"
+                    autoGen={{
+                      fieldType: 'title',
+                      currentValue: photo.title,
+                      context: photo.category,
+                      onResult: (val) => updatePhoto(idx, 'title', val),
+                    }}
+                  >
                     <TextInput
                       value={photo.title}
                       onChange={(e) =>
@@ -252,7 +259,15 @@ export default function GalleryEditor({ data, onChange }) {
                   </Field>
                 </div>
 
-                <Field label="Keterangan Singkat">
+                <Field
+                  label="Keterangan Singkat"
+                  autoGen={{
+                    fieldType: 'short_description',
+                    currentValue: photo.description,
+                    context: `${photo.title} (${photo.category})`,
+                    onResult: (val) => updatePhoto(idx, 'description', val),
+                  }}
+                >
                   <TextInput
                     value={photo.description}
                     onChange={(e) =>
@@ -266,11 +281,11 @@ export default function GalleryEditor({ data, onChange }) {
         </SectionCard>
       )}
 
-      {/* 2. VIDEO YOUTUBE (Grid 2 kolom ringkas) */}
+      {/* 2. VIDEO YOUTUBE */}
       {subTab === 'videos' && (
         <SectionCard
           title={`Section Video YouTube (${data.videos.length})`}
-          subtitle="Tempel link video YouTube agar thumbnail & tautan otomatis aktif"
+          subtitle="Tempel link video YouTube agar thumbnail, judul & durasi otomatis aktif"
           action={
             <button
               type="button"
@@ -282,13 +297,29 @@ export default function GalleryEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-3 md:grid-cols-3">
-            <Field label="Judul Section YouTube">
+            <Field
+              label="Judul Section YouTube"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.youtubeSection.title,
+                context: 'Galeri Video YouTube',
+                onResult: (val) => updateYoutubeSection('title', val),
+              }}
+            >
               <TextInput
                 value={data.youtubeSection.title}
                 onChange={(e) => updateYoutubeSection('title', e.target.value)}
               />
             </Field>
-            <Field label="Tombol Channel">
+            <Field
+              label="Tombol Channel"
+              autoGen={{
+                fieldType: 'button',
+                currentValue: data.youtubeSection.buttonText,
+                context: 'Tombol kunjungi YouTube',
+                onResult: (val) => updateYoutubeSection('buttonText', val),
+              }}
+            >
               <TextInput
                 value={data.youtubeSection.buttonText}
                 onChange={(e) =>
@@ -296,7 +327,15 @@ export default function GalleryEditor({ data, onChange }) {
                 }
               />
             </Field>
-            <Field label="Deskripsi Singkat">
+            <Field
+              label="Deskripsi Singkat"
+              autoGen={{
+                fieldType: 'short_description',
+                currentValue: data.youtubeSection.description,
+                context: data.youtubeSection.title,
+                onResult: (val) => updateYoutubeSection('description', val),
+              }}
+            >
               <TextInput
                 value={data.youtubeSection.description}
                 onChange={(e) =>
@@ -381,7 +420,6 @@ export default function GalleryEditor({ data, onChange }) {
                     </div>
                   </div>
 
-                  {/* Preview judul otomatis dari YouTube */}
                   <div className="rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2.5">
                     <p className="text-[10px] font-bold tracking-wider text-[#B39644] uppercase">
                       Judul Otomatis dari YouTube
@@ -404,7 +442,15 @@ export default function GalleryEditor({ data, onChange }) {
                         }
                       />
                     </Field>
-                    <Field label="Keterangan">
+                    <Field
+                      label="Keterangan"
+                      autoGen={{
+                        fieldType: 'short_description',
+                        currentValue: video.description,
+                        context: `${video.title || video.category}`,
+                        onResult: (val) => updateVideo(idx, 'description', val),
+                      }}
+                    >
                       <TextInput
                         value={video.description}
                         onChange={(e) =>
@@ -480,20 +526,44 @@ export default function GalleryEditor({ data, onChange }) {
           subtitle="Judul & pengantar halaman /gallery"
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Badge">
+            <Field
+              label="Badge"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.header.badge,
+                context: 'Halaman Gallery Sahabat Quran',
+                onResult: (val) => updateHeader('badge', val),
+              }}
+            >
               <TextInput
                 value={data.header.badge}
                 onChange={(e) => updateHeader('badge', e.target.value)}
               />
             </Field>
-            <Field label="Judul Halaman">
+            <Field
+              label="Judul Halaman"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.header.title,
+                context: 'Gallery Kegiatan & Lingkungan Belajar',
+                onResult: (val) => updateHeader('title', val),
+              }}
+            >
               <TextInput
                 value={data.header.title}
                 onChange={(e) => updateHeader('title', e.target.value)}
               />
             </Field>
           </div>
-          <Field label="Deskripsi">
+          <Field
+            label="Deskripsi"
+            autoGen={{
+              fieldType: 'description',
+              currentValue: data.header.subtitle,
+              context: data.header.title,
+              onResult: (val) => updateHeader('subtitle', val),
+            }}
+          >
             <TextArea
               rows={2}
               value={data.header.subtitle}

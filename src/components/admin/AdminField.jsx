@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Loader2, Plus, Upload } from 'lucide-react';
+import { Loader2, Plus, Sparkles, Upload } from 'lucide-react';
 import { useSiteContent } from '@/context/ContentContext';
+import { requestAutoGenerate } from '@/services/aiGenerate';
 
 export function SubTabBar({ tabs, activeKey, onChange, rightAction }) {
   return (
@@ -57,12 +58,52 @@ export function SectionCard({ title, subtitle, action, children }) {
   );
 }
 
-export function Field({ label, hint, children }) {
+export function Field({ label, hint, autoGen, children }) {
+  const [generating, setGenerating] = useState(false);
+
+  const handleGenerate = async () => {
+    if (!autoGen || generating) return;
+    setGenerating(true);
+    try {
+      const generated = await requestAutoGenerate({
+        fieldType: autoGen.fieldType || 'short_description',
+        label,
+        currentValue: autoGen.currentValue || '',
+        context: autoGen.context || '',
+      });
+      if (generated && autoGen.onResult) {
+        autoGen.onResult(generated);
+      }
+    } catch {
+      // Abaikan jika gagal sesaat
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div>
-      <label className="block text-xs font-bold tracking-wider text-slate-700 uppercase">
-        {label}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-xs font-bold tracking-wider text-slate-700 uppercase">
+          {label}
+        </label>
+        {autoGen && (
+          <button
+            type="button"
+            disabled={generating}
+            onClick={handleGenerate}
+            title={`Auto generate ${label}`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D0B566]/65 bg-[#FBF7EC] px-2.5 py-0.5 text-[10px] font-bold text-[#8E732B] transition-all hover:border-[#37853F] hover:bg-[#EEF8EF] hover:text-[#25612B] cursor-pointer disabled:opacity-60"
+          >
+            {generating ? (
+              <Loader2 size={11} className="animate-spin text-[#37853F]" />
+            ) : (
+              <Sparkles size={11} className="text-[#B39644]" />
+            )}
+            <span>{generating ? '...' : 'Auto'}</span>
+          </button>
+        )}
+      </div>
       <div className="mt-1.5">{children}</div>
       {hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}
     </div>
@@ -186,9 +227,8 @@ export function CategorySelect({ value, options = [], onChange, onAddCategory })
     setIsAdding(false);
   };
 
-  const mergedOptions = options.includes(value) || !value
-    ? options
-    : [...options, value];
+  const mergedOptions =
+    options.includes(value) || !value ? options : [...options, value];
 
   return (
     <div className="space-y-2">

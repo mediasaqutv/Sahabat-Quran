@@ -131,26 +131,58 @@ export default function HomeEditor({ data, onChange }) {
           subtitle="Judul utama, highlight emas, deskripsi, dan tombol CTA di bagian atas Beranda"
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Badge Atas">
+            <Field
+              label="Badge Atas"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.hero.badge,
+                context: "Hero Beranda Sahabat Qur'an",
+                onResult: (val) => updateHero('badge', val),
+              }}
+            >
               <TextInput
                 value={data.hero.badge}
                 onChange={(e) => updateHero('badge', e.target.value)}
               />
             </Field>
-            <Field label="Teks Highlight Emas">
+            <Field
+              label="Teks Highlight Emas"
+              autoGen={{
+                fieldType: 'highlight',
+                currentValue: data.hero.titleHighlight,
+                context: data.hero.titlePrefix,
+                onResult: (val) => updateHero('titleHighlight', val),
+              }}
+            >
               <TextInput
                 value={data.hero.titleHighlight}
                 onChange={(e) => updateHero('titleHighlight', e.target.value)}
               />
             </Field>
-            <Field label="Judul Utama (Sebelum Highlight)">
+            <Field
+              label="Judul Utama (Sebelum Highlight)"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.hero.titlePrefix,
+                context: "Hero Beranda Sahabat Qur'an",
+                onResult: (val) => updateHero('titlePrefix', val),
+              }}
+            >
               <TextInput
                 value={data.hero.titlePrefix}
                 onChange={(e) => updateHero('titlePrefix', e.target.value)}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Tombol Utama">
+              <Field
+                label="Tombol Utama"
+                autoGen={{
+                  fieldType: 'button',
+                  currentValue: data.hero.primaryButtonText,
+                  context: 'Tombol menuju daftar program',
+                  onResult: (val) => updateHero('primaryButtonText', val),
+                }}
+              >
                 <TextInput
                   value={data.hero.primaryButtonText}
                   onChange={(e) =>
@@ -158,7 +190,15 @@ export default function HomeEditor({ data, onChange }) {
                   }
                 />
               </Field>
-              <Field label="Tombol WhatsApp">
+              <Field
+                label="Tombol WhatsApp"
+                autoGen={{
+                  fieldType: 'button',
+                  currentValue: data.hero.whatsappButtonText,
+                  context: 'Tombol hubungi admin WhatsApp',
+                  onResult: (val) => updateHero('whatsappButtonText', val),
+                }}
+              >
                 <TextInput
                   value={data.hero.whatsappButtonText}
                   onChange={(e) =>
@@ -169,7 +209,15 @@ export default function HomeEditor({ data, onChange }) {
             </div>
           </div>
 
-          <Field label="Deskripsi Hero">
+          <Field
+            label="Deskripsi Hero"
+            autoGen={{
+              fieldType: 'description',
+              currentValue: data.hero.subtitle,
+              context: `${data.hero.titlePrefix} ${data.hero.titleHighlight}`,
+              onResult: (val) => updateHero('subtitle', val),
+            }}
+          >
             <TextArea
               rows={3}
               value={data.hero.subtitle}
@@ -215,7 +263,15 @@ export default function HomeEditor({ data, onChange }) {
                   )}
                 </div>
                 <div className="space-y-3">
-                  <Field label="Label Slide">
+                  <Field
+                    label="Label Slide"
+                    autoGen={{
+                      fieldType: 'badge',
+                      currentValue: slide.label,
+                      context: `Slide Foto #${idx + 1} Hero Sahabat Qur'an`,
+                      onResult: (val) => updateSlide(idx, 'label', val),
+                    }}
+                  >
                     <TextInput
                       value={slide.label}
                       onChange={(e) =>
@@ -252,19 +308,43 @@ export default function HomeEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Label Atas">
+            <Field
+              label="Label Atas"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.features.eyebrow,
+                context: 'Program Pendidikan',
+                onResult: (val) => updateFeatures('eyebrow', val),
+              }}
+            >
               <TextInput
                 value={data.features.eyebrow}
                 onChange={(e) => updateFeatures('eyebrow', e.target.value)}
               />
             </Field>
-            <Field label="Judul Section">
+            <Field
+              label="Judul Section"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.features.title,
+                context: 'Tiga Pilar Pendidikan',
+                onResult: (val) => updateFeatures('title', val),
+              }}
+            >
               <TextInput
                 value={data.features.title}
                 onChange={(e) => updateFeatures('title', e.target.value)}
               />
             </Field>
-            <Field label="Deskripsi Singkat">
+            <Field
+              label="Deskripsi Singkat"
+              autoGen={{
+                fieldType: 'short_description',
+                currentValue: data.features.description,
+                context: data.features.title,
+                onResult: (val) => updateFeatures('description', val),
+              }}
+            >
               <TextInput
                 value={data.features.description}
                 onChange={(e) => updateFeatures('description', e.target.value)}
@@ -300,7 +380,15 @@ export default function HomeEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Judul Program">
+                <Field
+                  label="Judul Program"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: item.title,
+                    context: item.tag,
+                    onResult: (val) => updateFeatureItem(idx, 'title', val),
+                  }}
+                >
                   <TextInput
                     value={item.title}
                     onChange={(e) =>
@@ -308,7 +396,16 @@ export default function HomeEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Deskripsi">
+                <Field
+                  label="Deskripsi"
+                  autoGen={{
+                    fieldType: 'description',
+                    currentValue: item.description,
+                    context: item.title,
+                    onResult: (val) =>
+                      updateFeatureItem(idx, 'description', val),
+                  }}
+                >
                   <TextArea
                     rows={2}
                     value={item.description}
@@ -317,7 +414,20 @@ export default function HomeEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Poin Keunggulan (1 per baris)">
+                <Field
+                  label="Poin Keunggulan"
+                  autoGen={{
+                    fieldType: 'bullets',
+                    currentValue: (item.highlights || []).join('\n'),
+                    context: item.title,
+                    onResult: (val) =>
+                      updateFeatureItem(
+                        idx,
+                        'highlights',
+                        val.split('\n').filter((line) => line.trim())
+                      ),
+                  }}
+                >
                   <TextArea
                     rows={3}
                     value={(item.highlights || []).join('\n')}
@@ -345,13 +455,29 @@ export default function HomeEditor({ data, onChange }) {
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Badge">
+                <Field
+                  label="Badge"
+                  autoGen={{
+                    fieldType: 'badge',
+                    currentValue: data.showcase.badge,
+                    context: 'Pendidikan Terpadu',
+                    onResult: (val) => updateShowcase('badge', val),
+                  }}
+                >
                   <TextInput
                     value={data.showcase.badge}
                     onChange={(e) => updateShowcase('badge', e.target.value)}
                   />
                 </Field>
-                <Field label="Kata Highlight Emas">
+                <Field
+                  label="Kata Highlight Emas"
+                  autoGen={{
+                    fieldType: 'highlight',
+                    currentValue: data.showcase.titleHighlight,
+                    context: data.showcase.titlePrefix,
+                    onResult: (val) => updateShowcase('titleHighlight', val),
+                  }}
+                >
                   <TextInput
                     value={data.showcase.titleHighlight}
                     onChange={(e) =>
@@ -359,7 +485,15 @@ export default function HomeEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Judul Awal">
+                <Field
+                  label="Judul Awal"
+                  autoGen={{
+                    fieldType: 'headline',
+                    currentValue: data.showcase.titlePrefix,
+                    context: 'Banner Pendidikan Terpadu',
+                    onResult: (val) => updateShowcase('titlePrefix', val),
+                  }}
+                >
                   <TextInput
                     value={data.showcase.titlePrefix}
                     onChange={(e) =>
@@ -367,7 +501,15 @@ export default function HomeEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Lanjutan Judul">
+                <Field
+                  label="Lanjutan Judul"
+                  autoGen={{
+                    fieldType: 'badge',
+                    currentValue: data.showcase.titleSuffix,
+                    context: data.showcase.titlePrefix,
+                    onResult: (val) => updateShowcase('titleSuffix', val),
+                  }}
+                >
                   <TextInput
                     value={data.showcase.titleSuffix}
                     onChange={(e) =>
@@ -377,7 +519,15 @@ export default function HomeEditor({ data, onChange }) {
                 </Field>
               </div>
 
-              <Field label="Deskripsi Banner">
+              <Field
+                label="Deskripsi Banner"
+                autoGen={{
+                  fieldType: 'description',
+                  currentValue: data.showcase.description,
+                  context: `${data.showcase.titlePrefix} ${data.showcase.titleHighlight} ${data.showcase.titleSuffix}`,
+                  onResult: (val) => updateShowcase('description', val),
+                }}
+              >
                 <TextArea
                   rows={3}
                   value={data.showcase.description}
@@ -389,7 +539,15 @@ export default function HomeEditor({ data, onChange }) {
             </div>
 
             <div className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4 lg:col-span-5">
-              <Field label="Judul Kartu Statistik">
+              <Field
+                label="Judul Kartu Statistik"
+                autoGen={{
+                  fieldType: 'badge',
+                  currentValue: data.showcase.statsTitle,
+                  context: 'Ringkasan Program',
+                  onResult: (val) => updateShowcase('statsTitle', val),
+                }}
+              >
                 <TextInput
                   value={data.showcase.statsTitle}
                   onChange={(e) => updateShowcase('statsTitle', e.target.value)}
@@ -403,7 +561,15 @@ export default function HomeEditor({ data, onChange }) {
                       onChange={(e) => updateStat(idx, 'value', e.target.value)}
                     />
                   </Field>
-                  <Field label="Keterangan">
+                  <Field
+                    label="Keterangan"
+                    autoGen={{
+                      fieldType: 'badge',
+                      currentValue: stat.label,
+                      context: stat.value,
+                      onResult: (val) => updateStat(idx, 'label', val),
+                    }}
+                  >
                     <TextInput
                       value={stat.label}
                       onChange={(e) => updateStat(idx, 'label', e.target.value)}
@@ -432,19 +598,43 @@ export default function HomeEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Label Atas">
+            <Field
+              label="Label Atas"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.journey.eyebrow,
+                context: 'Alur Pendaftaran',
+                onResult: (val) => updateJourney('eyebrow', val),
+              }}
+            >
               <TextInput
                 value={data.journey.eyebrow}
                 onChange={(e) => updateJourney('eyebrow', e.target.value)}
               />
             </Field>
-            <Field label="Judul Alur">
+            <Field
+              label="Judul Alur"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.journey.title,
+                context: 'Langkah pendaftaran santri',
+                onResult: (val) => updateJourney('title', val),
+              }}
+            >
               <TextInput
                 value={data.journey.title}
                 onChange={(e) => updateJourney('title', e.target.value)}
               />
             </Field>
-            <Field label="Deskripsi Singkat">
+            <Field
+              label="Deskripsi Singkat"
+              autoGen={{
+                fieldType: 'short_description',
+                currentValue: data.journey.description,
+                context: data.journey.title,
+                onResult: (val) => updateJourney('description', val),
+              }}
+            >
               <TextInput
                 value={data.journey.description}
                 onChange={(e) => updateJourney('description', e.target.value)}
@@ -472,13 +662,29 @@ export default function HomeEditor({ data, onChange }) {
                     </button>
                   )}
                 </div>
-                <Field label="Judul Tahap">
+                <Field
+                  label="Judul Tahap"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: step.title,
+                    context: `Tahap ${step.step} alur belajar`,
+                    onResult: (val) => updateStep(idx, 'title', val),
+                  }}
+                >
                   <TextInput
                     value={step.title}
                     onChange={(e) => updateStep(idx, 'title', e.target.value)}
                   />
                 </Field>
-                <Field label="Deskripsi">
+                <Field
+                  label="Deskripsi"
+                  autoGen={{
+                    fieldType: 'short_description',
+                    currentValue: step.description,
+                    context: step.title,
+                    onResult: (val) => updateStep(idx, 'description', val),
+                  }}
+                >
                   <TextArea
                     rows={3}
                     value={step.description}
@@ -500,32 +706,72 @@ export default function HomeEditor({ data, onChange }) {
           subtitle="Tampil di bagian bawah Beranda, Program, dan Gallery"
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Badge">
+            <Field
+              label="Badge"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.cta.badge,
+                context: 'Pendaftaran Santri',
+                onResult: (val) => updateCta('badge', val),
+              }}
+            >
               <TextInput
                 value={data.cta.badge}
                 onChange={(e) => updateCta('badge', e.target.value)}
               />
             </Field>
-            <Field label="Teks Highlight Emas">
+            <Field
+              label="Teks Highlight Emas"
+              autoGen={{
+                fieldType: 'highlight',
+                currentValue: data.cta.titleHighlight,
+                context: data.cta.titlePrefix,
+                onResult: (val) => updateCta('titleHighlight', val),
+              }}
+            >
               <TextInput
                 value={data.cta.titleHighlight}
                 onChange={(e) => updateCta('titleHighlight', e.target.value)}
               />
             </Field>
-            <Field label="Judul Awal">
+            <Field
+              label="Judul Awal"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.cta.titlePrefix,
+                context: 'Ajakan mendaftar di Sahabat Quran',
+                onResult: (val) => updateCta('titlePrefix', val),
+              }}
+            >
               <TextInput
                 value={data.cta.titlePrefix}
                 onChange={(e) => updateCta('titlePrefix', e.target.value)}
               />
             </Field>
-            <Field label="Judul Akhir">
+            <Field
+              label="Judul Akhir"
+              autoGen={{
+                fieldType: 'highlight',
+                currentValue: data.cta.titleSuffix,
+                context: data.cta.titlePrefix,
+                onResult: (val) => updateCta('titleSuffix', val),
+              }}
+            >
               <TextInput
                 value={data.cta.titleSuffix}
                 onChange={(e) => updateCta('titleSuffix', e.target.value)}
               />
             </Field>
           </div>
-          <Field label="Deskripsi CTA">
+          <Field
+            label="Deskripsi CTA"
+            autoGen={{
+              fieldType: 'description',
+              currentValue: data.cta.description,
+              context: `${data.cta.titlePrefix} ${data.cta.titleHighlight}`,
+              onResult: (val) => updateCta('description', val),
+            }}
+          >
             <TextArea
               rows={2}
               value={data.cta.description}

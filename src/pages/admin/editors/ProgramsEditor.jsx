@@ -108,20 +108,44 @@ export default function ProgramsEditor({ data, onChange }) {
           subtitle="Banner atas halaman /program"
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Badge">
+            <Field
+              label="Badge"
+              autoGen={{
+                fieldType: 'badge',
+                currentValue: data.header.badge,
+                context: 'Halaman Program Pendidikan',
+                onResult: (val) => updateHeader('badge', val),
+              }}
+            >
               <TextInput
                 value={data.header.badge}
                 onChange={(e) => updateHeader('badge', e.target.value)}
               />
             </Field>
-            <Field label="Judul Halaman">
+            <Field
+              label="Judul Halaman"
+              autoGen={{
+                fieldType: 'headline',
+                currentValue: data.header.title,
+                context: 'Tahsin, Pesantren Tahfizh & PKBM Paket A, B, C',
+                onResult: (val) => updateHeader('title', val),
+              }}
+            >
               <TextInput
                 value={data.header.title}
                 onChange={(e) => updateHeader('title', e.target.value)}
               />
             </Field>
           </div>
-          <Field label="Subjudul">
+          <Field
+            label="Subjudul"
+            autoGen={{
+              fieldType: 'description',
+              currentValue: data.header.subtitle,
+              context: data.header.title,
+              onResult: (val) => updateHeader('subtitle', val),
+            }}
+          >
             <TextArea
               rows={2}
               value={data.header.subtitle}
@@ -159,7 +183,16 @@ export default function ProgramsEditor({ data, onChange }) {
                     }
                   />
                 </Field>
-                <Field label="Nama Program">
+                <Field
+                  label="Nama Program"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: activeProgram.title,
+                    context: activeProgram.badge,
+                    onResult: (val) =>
+                      updateProgram(activeProgramIdx, 'title', val),
+                  }}
+                >
                   <TextInput
                     value={activeProgram.title}
                     onChange={(e) =>
@@ -169,7 +202,16 @@ export default function ProgramsEditor({ data, onChange }) {
                 </Field>
               </div>
 
-              <Field label="Subjudul Singkat">
+              <Field
+                label="Subjudul Singkat"
+                autoGen={{
+                  fieldType: 'short_description',
+                  currentValue: activeProgram.subtitle,
+                  context: activeProgram.title,
+                  onResult: (val) =>
+                    updateProgram(activeProgramIdx, 'subtitle', val),
+                }}
+              >
                 <TextInput
                   value={activeProgram.subtitle}
                   onChange={(e) =>
@@ -178,7 +220,16 @@ export default function ProgramsEditor({ data, onChange }) {
                 />
               </Field>
 
-              <Field label="Deskripsi Lengkap">
+              <Field
+                label="Deskripsi Lengkap"
+                autoGen={{
+                  fieldType: 'description',
+                  currentValue: activeProgram.description,
+                  context: activeProgram.title,
+                  onResult: (val) =>
+                    updateProgram(activeProgramIdx, 'description', val),
+                }}
+              >
                 <TextArea
                   rows={4}
                   value={activeProgram.description}
@@ -195,6 +246,17 @@ export default function ProgramsEditor({ data, onChange }) {
               <Field
                 label="Keunggulan Program"
                 hint="Satu keunggulan per baris (Enter)"
+                autoGen={{
+                  fieldType: 'bullets',
+                  currentValue: (activeProgram.benefits || []).join('\n'),
+                  context: activeProgram.title,
+                  onResult: (val) =>
+                    updateProgram(
+                      activeProgramIdx,
+                      'benefits',
+                      val.split('\n').filter((line) => line.trim())
+                    ),
+                }}
               >
                 <TextArea
                   rows={4}
@@ -245,7 +307,16 @@ export default function ProgramsEditor({ data, onChange }) {
                         </button>
                       )}
                     </div>
-                    <Field label="Nama Kelas">
+                    <Field
+                      label="Nama Kelas"
+                      autoGen={{
+                        fieldType: 'title',
+                        currentValue: track.name,
+                        context: activeProgram.title,
+                        onResult: (val) =>
+                          updateTrack(activeProgramIdx, tIdx, 'name', val),
+                      }}
+                    >
                       <TextInput
                         value={track.name}
                         onChange={(e) =>
@@ -258,7 +329,16 @@ export default function ProgramsEditor({ data, onChange }) {
                         }
                       />
                     </Field>
-                    <Field label="Penjelasan">
+                    <Field
+                      label="Penjelasan"
+                      autoGen={{
+                        fieldType: 'short_description',
+                        currentValue: track.detail,
+                        context: `${activeProgram.title} - ${track.name}`,
+                        onResult: (val) =>
+                          updateTrack(activeProgramIdx, tIdx, 'detail', val),
+                      }}
+                    >
                       <TextArea
                         rows={3}
                         value={track.detail}
