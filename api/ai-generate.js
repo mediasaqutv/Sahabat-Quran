@@ -112,7 +112,94 @@ function generateSmartFallback({
   );
 }
 
-async function callGemini(apiKey, { fieldType, label, currentValue, context }) {
+let cachedModelsKey = '';
+let cachedModels = null;
+let cachedModelsAt = 0;
+
+function scoreModelName(name) {
+  const lower = String(name || '').toLowerCase();
+  if (!lower.startsWith('gemini-')) return -1000;
+  if (
+    /(embedding|imagen|veo|tts|audio|live|image|vision|robotics|computer-use|aqa|deep-research|learnlm)/.test(
+      lower
+    )
+  ) {
+    return -1000;
+  }
+
+  let score = 0;
+  const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+  if (verMatch) {
+    score += parseFloat(verMatch[1]) * 100;
+  }
+  if (lower.includes('flash')) score += 60;
+  if (lower.includes('flash-lite')) score -= 10;
+  if (lower.includes('latest')) score += 15;
+  if (lower.includes('preview') || lower.includes('exp')) score -= 5;
+  if (lower.includes('pro')) score += 20;
+  return score;
+}
+
+async function getAvailableGeminiModels(apiKey, forceRefresh = false) {
+  const keySig = apiKey.slice(-8);
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    cachedModels &&
+    cachedModelsKey === keySig &&
+    now - cachedModelsAt < 10 * 60 * 1000
+  ) {
+    return cachedModels;
+  }
+
+  const preferred = process.env.GEMINI_MODEL?.trim();
+  const fallbackList = [
+    ...(preferred ? [preferred] : []),
+    'gemini-flash-latest',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ];
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+        apiKey
+      )}&pageSize=100`
+    );
+    if (!res.ok) return fallbackList;
+    const json = await res.json();
+    const discovered = (json?.models || [])
+      .filter(
+        (m) =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent')
+      )
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter((name) => scoreModelName(name) > 0)
+      .sort((a, b) => scoreModelName(b) - scoreModelName(a));
+
+    if (discovered.length) {
+      const merged = [
+        ...(preferred ? [preferred] : []),
+        ...discovered.filter((m) => m !== preferred),
+      ].slice(0, 6);
+      cachedModelsKey = keySig;
+      cachedModels = merged;
+      cachedModelsAt = now;
+      return merged;
+    }
+  } catch {
+    // Gunakan daftar fallback jika discovery gagal
+  }
+
+  return fallbackList;
+}
+
+async function callGemini(
+  apiKey,
+  { fieldType, label, currentValue, context },
+  { forceRefreshModels = false } = {}
+) {
   const formatInstruction =
     fieldType === 'bullets'
       ? 'Berikan tepat 3 poin keunggulan singkat dalam Bahasa Indonesia, dipisahkan baris baru (Enter) TANPA tanda bullet/strip/nomor di depan.'
@@ -137,12 +224,14 @@ async function callGemini(apiKey, { fieldType, label, currentValue, context }) {
     .filter(Boolean)
     .join('\n');
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const models = await getAvailableGeminiModels(apiKey, forceRefreshModels);
+  const errors = [];
+
   for (const model of models) {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -150,26 +239,99 @@ async function callGemini(apiKey, { fieldType, label, currentValue, context }) {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.85,
-            maxOutputTokens: 240,
+            maxOutputTokens: 1024,
           },
         }),
       }
     );
 
-    if (!res.ok) continue;
+    if (!res.ok) {
+      try {
+        const errJson = await res.json();
+        errors.push(`${model}: ${errJson?.error?.message || `HTTP ${res.status}`}`);
+      } catch {
+        errors.push(`${model}: HTTP ${res.status}`);
+      }
+      continue;
+    }
+
     const json = await res.json();
     const raw =
       json?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
+        ?.filter((p) => !p.thought && typeof p.text === 'string')
+        .map((p) => p.text)
         .join('')
         .trim() || '';
 
     if (raw) {
-      return raw.replace(/^["'`]+|["'`]+$/g, '').trim();
+      return {
+        text: raw.replace(/^["'`]+|["'`]+$/g, '').trim(),
+        model,
+      };
     }
+    errors.push(`${model}: respons kosong`);
   }
 
-  return '';
+  return { text: '', error: errors[0] || 'Tidak ada model Gemini yang tersedia.' };
+}
+
+export async function getGeminiConnectionStatus(
+  { runLiveTest = false } = {},
+  envApiKey = ''
+) {
+  const apiKey = (envApiKey || process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return {
+      configured: false,
+      connected: false,
+      message: 'GEMINI_API_KEY belum diisi di .env / Environment Variables.',
+    };
+  }
+
+  if (!runLiveTest) {
+    return {
+      configured: true,
+      connected: true,
+      message: 'GEMINI_API_KEY terdeteksi di server.',
+    };
+  }
+
+  try {
+    const ping = await callGemini(
+      apiKey,
+      {
+        fieldType: 'badge',
+        label: 'Tes Koneksi',
+        context: 'Balas dengan dua kata: Koneksi Berhasil',
+        currentValue: '',
+      },
+      { forceRefreshModels: true }
+    );
+
+    if (ping.text) {
+      return {
+        configured: true,
+        connected: true,
+        model: ping.model,
+        sample: ping.text,
+        message: `Terhubung penuh ke Google Gemini (${ping.model}).`,
+      };
+    }
+
+    return {
+      configured: true,
+      connected: false,
+      message:
+        ping.error ||
+        'API key terdeteksi, tetapi gagal menghubungi server Gemini.',
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      message: err?.message || 'Gagal melakukan tes koneksi ke Gemini API.',
+    };
+  }
 }
 
 export async function generateFormContent(payload, envApiKey = '') {
@@ -177,9 +339,9 @@ export async function generateFormContent(payload, envApiKey = '') {
 
   if (apiKey) {
     try {
-      const aiText = await callGemini(apiKey, payload);
-      if (aiText) {
-        return { text: aiText, source: 'gemini' };
+      const aiRes = await callGemini(apiKey, payload);
+      if (aiRes?.text) {
+        return { text: aiRes.text, source: 'gemini', model: aiRes.model };
       }
     } catch {
       // Fallback otomatis ke generator cerdas jika API error
@@ -193,6 +355,12 @@ export async function generateFormContent(payload, envApiKey = '') {
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    const runLiveTest = req.query?.test === '1';
+    const status = await getGeminiConnectionStatus({ runLiveTest });
+    return res.status(200).json(status);
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
