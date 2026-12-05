@@ -71,6 +71,8 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState('home');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [drafts, setDrafts] = useState(content);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
@@ -91,7 +93,10 @@ export default function AdminPage() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true);
+      }
       setUser(session?.user || null);
       setAuthChecked(true);
     });
@@ -167,8 +172,23 @@ export default function AdminPage() {
     );
   }
 
-  if (!user) {
-    return <AdminLogin onDemoLogin={handleDemoLogin} />;
+  if (isRecoveryMode) {
+    return (
+      <AdminLogin
+        initialMode="recovery"
+        onDemoLogin={handleDemoLogin}
+        onRecoveryComplete={() => setIsRecoveryMode(false)}
+      />
+    );
+  }
+
+  if (!user || isChangingPassword) {
+    return (
+      <AdminLogin
+        onDemoLogin={handleDemoLogin}
+        onPasswordChanging={setIsChangingPassword}
+      />
+    );
   }
 
   const currentTabMeta = TABS.find((t) => t.key === activeTab) || TABS[0];
