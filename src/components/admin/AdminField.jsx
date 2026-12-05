@@ -219,7 +219,11 @@ export function ImageUploadField({
     await processFile(file);
   };
 
+  const isFileDrag = (event) =>
+    Array.from(event.dataTransfer?.types || []).includes('Files');
+
   const handleDragEnter = (event) => {
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     dragDepthRef.current += 1;
@@ -227,12 +231,14 @@ export function ImageUploadField({
   };
 
   const handleDragOver = (event) => {
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     if (!isDragging) setIsDragging(true);
   };
 
   const handleDragLeave = (event) => {
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
@@ -242,6 +248,7 @@ export function ImageUploadField({
   };
 
   const handleDrop = async (event) => {
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     dragDepthRef.current = 0;

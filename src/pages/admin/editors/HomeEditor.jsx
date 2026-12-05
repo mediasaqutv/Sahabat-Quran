@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  GripVertical,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import {
   Field,
   ImageUploadField,
@@ -11,6 +17,8 @@ import {
 
 export default function HomeEditor({ data, onChange }) {
   const [subTab, setSubTab] = useState('hero');
+  const [draggedSlideIdx, setDraggedSlideIdx] = useState(null);
+  const [dragOverSlideIdx, setDragOverSlideIdx] = useState(null);
 
   const updateHero = (field, value) =>
     onChange({ ...data, hero: { ...data.hero, [field]: value } });
@@ -34,6 +42,25 @@ export default function HomeEditor({ data, onChange }) {
       'slides',
       data.hero.slides.filter((_, i) => i !== idx)
     );
+  };
+
+  const swapSlides = (fromIdx, toIdx) => {
+    if (
+      fromIdx === null ||
+      toIdx === null ||
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= data.hero.slides.length ||
+      toIdx >= data.hero.slides.length
+    ) {
+      return;
+    }
+    const nextSlides = [...data.hero.slides];
+    const temp = nextSlides[fromIdx];
+    nextSlides[fromIdx] = nextSlides[toIdx];
+    nextSlides[toIdx] = temp;
+    updateHero('slides', nextSlides);
   };
 
   const updateFeatures = (field, value) =>
@@ -231,7 +258,7 @@ export default function HomeEditor({ data, onChange }) {
       {subTab === 'slides' && (
         <SectionCard
           title={`Foto Slide Hero (${data.hero.slides.length})`}
-          subtitle="Tampil sebagai background slideshow di desktop dan 3D slide card di mobile"
+          subtitle="Seret bagian judul slide atau klik panah kiri/kanan untuk menukar urutan tampil"
           action={
             <button
               type="button"
@@ -243,51 +270,150 @@ export default function HomeEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-4 md:grid-cols-2">
-            {data.hero.slides.map((slide, idx) => (
-              <div
-                key={slide.id || idx}
-                className="rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
-              >
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#B39644]">
-                    Slide #{idx + 1}
-                  </span>
-                  {data.hero.slides.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeSlide(idx)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                    >
-                      <Trash2 size={13} /> Hapus
-                    </button>
-                  )}
-                </div>
-                <div className="space-y-3">
-                  <Field
-                    label="Label Slide"
-                    autoGen={{
-                      fieldType: 'badge',
-                      currentValue: slide.label,
-                      context: `Slide Foto #${idx + 1} Hero Sahabat Qur'an`,
-                      onResult: (val) => updateSlide(idx, 'label', val),
+            {data.hero.slides.map((slide, idx) => {
+              const isDraggingThis = draggedSlideIdx === idx;
+              const isDropTarget =
+                draggedSlideIdx !== null &&
+                draggedSlideIdx !== idx &&
+                dragOverSlideIdx === idx;
+
+              return (
+                <div
+                  key={slide.id || idx}
+                  onDragOver={(event) => {
+                    if (draggedSlideIdx === null) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    if (dragOverSlideIdx !== idx) {
+                      setDragOverSlideIdx(idx);
+                    }
+                  }}
+                  onDragLeave={(event) => {
+                    if (draggedSlideIdx === null) return;
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setDragOverSlideIdx((prev) => (prev === idx ? null : prev));
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (draggedSlideIdx === null) return;
+                    event.preventDefault();
+                    swapSlides(draggedSlideIdx, idx);
+                    setDraggedSlideIdx(null);
+                    setDragOverSlideIdx(null);
+                  }}
+                  className={`rounded-xl border p-4 transition-all ${
+                    isDropTarget
+                      ? 'border-[#37853F] bg-[#EEF8EF] ring-2 ring-[#4FC359]/40'
+                      : 'border-[#D5EBD7] bg-[#F9FDF9]'
+                  } ${isDraggingThis ? 'opacity-50' : ''}`}
+                >
+                  <div
+                    draggable={data.hero.slides.length > 1}
+                    onDragStart={(event) => {
+                      setDraggedSlideIdx(idx);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData(
+                        'text/x-saqu-slide-idx',
+                        String(idx)
+                      );
                     }}
+                    onDragEnd={() => {
+                      setDraggedSlideIdx(null);
+                      setDragOverSlideIdx(null);
+                    }}
+                    title={
+                      data.hero.slides.length > 1
+                        ? 'Seret untuk menukar posisi dengan slide lain'
+                        : undefined
+                    }
+                    className={`mb-3 flex items-center justify-between gap-2 rounded-lg border border-transparent px-1 py-0.5 ${
+                      data.hero.slides.length > 1
+                        ? 'cursor-grab hover:border-[#D5EBD7] hover:bg-white active:cursor-grabbing'
+                        : ''
+                    }`}
                   >
-                    <TextInput
-                      value={slide.label}
-                      onChange={(e) =>
-                        updateSlide(idx, 'label', e.target.value)
-                      }
+                    <div className="flex items-center gap-1.5">
+                      {data.hero.slides.length > 1 && (
+                        <GripVertical
+                          size={15}
+                          className="shrink-0 text-slate-400"
+                        />
+                      )}
+                      <span className="text-xs font-bold text-[#B39644]">
+                        Slide #{idx + 1}
+                      </span>
+                      {isDropTarget && (
+                        <span className="rounded-full bg-[#37853F] px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Lepas untuk tukar
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {data.hero.slides.length > 1 && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => swapSlides(idx, idx - 1)}
+                            title="Tukar dengan slide sebelumnya"
+                            aria-label={`Geser Slide #${idx + 1} ke kiri`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md border border-[#D5EBD7] bg-white text-[#37853F] transition-colors hover:border-[#37853F] hover:bg-[#EEF8EF] cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <ArrowLeft size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === data.hero.slides.length - 1}
+                            onClick={() => swapSlides(idx, idx + 1)}
+                            title="Tukar dengan slide berikutnya"
+                            aria-label={`Geser Slide #${idx + 1} ke kanan`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md border border-[#D5EBD7] bg-white text-[#37853F] transition-colors hover:border-[#37853F] hover:bg-[#EEF8EF] cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <ArrowRight size={12} />
+                          </button>
+                        </div>
+                      )}
+
+                      {data.hero.slides.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeSlide(idx)}
+                          className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                        >
+                          <Trash2 size={13} /> Hapus
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <Field
+                      label="Label Slide"
+                      autoGen={{
+                        fieldType: 'badge',
+                        currentValue: slide.label,
+                        context: `Slide Foto #${idx + 1} Hero Sahabat Qur'an`,
+                        onResult: (val) => updateSlide(idx, 'label', val),
+                      }}
+                    >
+                      <TextInput
+                        value={slide.label}
+                        onChange={(e) =>
+                          updateSlide(idx, 'label', e.target.value)
+                        }
+                      />
+                    </Field>
+                    <ImageUploadField
+                      label={slide.label}
+                      folder="hero"
+                      value={slide.image}
+                      onChange={(url) => updateSlide(idx, 'image', url)}
                     />
-                  </Field>
-                  <ImageUploadField
-                    label={slide.label}
-                    folder="hero"
-                    value={slide.image}
-                    onChange={(url) => updateSlide(idx, 'image', url)}
-                  />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
