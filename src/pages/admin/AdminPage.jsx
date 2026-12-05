@@ -17,12 +17,14 @@ import {
   Phone,
   RotateCcw,
   Save,
+  Sparkles,
   X,
 } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
+import { checkGeminiStatus } from '@/services/aiGenerate';
 import AdminLogin from '@/pages/admin/AdminLogin';
 import HomeEditor from '@/pages/admin/editors/HomeEditor';
 import ProgramsEditor from '@/pages/admin/editors/ProgramsEditor';
@@ -30,6 +32,7 @@ import GalleryEditor from '@/pages/admin/editors/GalleryEditor';
 import AboutEditor from '@/pages/admin/editors/AboutEditor';
 import ContactEditor from '@/pages/admin/editors/ContactEditor';
 import SupabaseGuidePanel from '@/pages/admin/editors/SupabaseGuidePanel';
+import GeminiGuidePanel from '@/pages/admin/editors/GeminiGuidePanel';
 import logoSaqu from '@/assets/images/logo-saqu.jpg';
 
 const DEMO_SESSION_KEY = 'saqu_admin_demo_session';
@@ -50,6 +53,12 @@ const TABS = [
     label: 'Koneksi Supabase',
     path: null,
     icon: Database,
+  },
+  {
+    key: 'gemini',
+    label: 'Koneksi Gemini AI',
+    path: null,
+    icon: Sparkles,
   },
 ];
 
@@ -73,9 +82,15 @@ export default function AdminPage() {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [geminiStatus, setGeminiStatus] = useState(null);
   const [drafts, setDrafts] = useState(content);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
+
+  // Cek status koneksi Gemini API untuk indikator di sidebar
+  useEffect(() => {
+    checkGeminiStatus(false).then(setGeminiStatus);
+  }, []);
 
   // Sync draft saat data remote selesai dimuat
   useEffect(() => {
@@ -192,7 +207,10 @@ export default function AdminPage() {
   }
 
   const currentTabMeta = TABS.find((t) => t.key === activeTab) || TABS[0];
-  const isEditableTab = activeTab !== 'supabase';
+  const isEditableTab = activeTab !== 'supabase' && activeTab !== 'gemini';
+  const isGeminiReady = Boolean(
+    geminiStatus?.configured && geminiStatus?.connected
+  );
 
   return (
     <div className="flex min-h-screen bg-[#F5FAF5] text-slate-800">
@@ -276,7 +294,22 @@ export default function AdminPage() {
                   size={17}
                   className={isActive ? 'text-[#37853F]' : 'text-[#D0B566]'}
                 />
-                <span>{tab.label}</span>
+                <span className="flex-1 text-left">{tab.label}</span>
+                {tab.key === 'gemini' && geminiStatus !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      isGeminiReady
+                        ? isActive
+                          ? 'bg-[#EEF8EF] text-[#25612B]'
+                          : 'bg-[#4FC359]/25 text-white'
+                        : isActive
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-[#D0B566]/30 text-[#FBF7EC]'
+                    }`}
+                  >
+                    {isGeminiReady ? 'Aktif' : 'Belum'}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -439,6 +472,9 @@ export default function AdminPage() {
             />
           )}
           {activeTab === 'supabase' && <SupabaseGuidePanel />}
+          {activeTab === 'gemini' && (
+            <GeminiGuidePanel onStatusChange={setGeminiStatus} />
+          )}
         </main>
       </div>
     </div>

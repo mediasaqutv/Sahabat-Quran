@@ -60,19 +60,22 @@ export function SectionCard({ title, subtitle, action, children }) {
 
 export function Field({ label, hint, autoGen, children }) {
   const [generating, setGenerating] = useState(false);
+  const [lastSource, setLastSource] = useState('');
 
   const handleGenerate = async () => {
     if (!autoGen || generating) return;
     setGenerating(true);
     try {
-      const generated = await requestAutoGenerate({
+      const result = await requestAutoGenerate({
         fieldType: autoGen.fieldType || 'short_description',
         label,
         currentValue: autoGen.currentValue || '',
         context: autoGen.context || '',
       });
-      if (generated && autoGen.onResult) {
-        autoGen.onResult(generated);
+      if (result?.text && autoGen.onResult) {
+        autoGen.onResult(result.text);
+        setLastSource(result.source || 'template');
+        window.setTimeout(() => setLastSource(''), 2800);
       }
     } catch {
       // Abaikan jika gagal sesaat
@@ -93,14 +96,31 @@ export function Field({ label, hint, autoGen, children }) {
             disabled={generating}
             onClick={handleGenerate}
             title={`Auto generate ${label}`}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D0B566]/65 bg-[#FBF7EC] px-2.5 py-0.5 text-[10px] font-bold text-[#8E732B] transition-all hover:border-[#37853F] hover:bg-[#EEF8EF] hover:text-[#25612B] cursor-pointer disabled:opacity-60"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition-all cursor-pointer disabled:opacity-60 ${
+              lastSource === 'gemini'
+                ? 'border-[#37853F] bg-[#EEF8EF] text-[#25612B]'
+                : 'border-[#D0B566]/65 bg-[#FBF7EC] text-[#8E732B] hover:border-[#37853F] hover:bg-[#EEF8EF] hover:text-[#25612B]'
+            }`}
           >
             {generating ? (
               <Loader2 size={11} className="animate-spin text-[#37853F]" />
             ) : (
-              <Sparkles size={11} className="text-[#B39644]" />
+              <Sparkles
+                size={11}
+                className={
+                  lastSource === 'gemini' ? 'text-[#37853F]' : 'text-[#B39644]'
+                }
+              />
             )}
-            <span>{generating ? '...' : 'Auto'}</span>
+            <span>
+              {generating
+                ? '...'
+                : lastSource === 'gemini'
+                  ? 'Gemini OK'
+                  : lastSource === 'template'
+                    ? 'Template'
+                    : 'Auto'}
+            </span>
           </button>
         )}
       </div>

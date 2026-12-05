@@ -20,5 +20,30 @@ export async function requestAutoGenerate({
   }
 
   const data = await res.json();
-  return data.text || '';
+  return {
+    text: data.text || '',
+    source: data.source || 'template',
+  };
+}
+
+export async function checkGeminiStatus(runLiveTest = false) {
+  try {
+    const res = await fetch(
+      runLiveTest ? '/api/ai-generate?test=1' : '/api/ai-generate'
+    );
+    if (!res.ok) {
+      return {
+        configured: false,
+        connected: false,
+        message: 'Endpoint /api/ai-generate belum aktif.',
+      };
+    }
+    return await res.json();
+  } catch {
+    return {
+      configured: false,
+      connected: false,
+      message: 'Tidak dapat memeriksa status Gemini API.',
+    };
+  }
 }

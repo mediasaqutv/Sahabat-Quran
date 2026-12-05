@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { fetchYouTubeMetadata } from './api/youtube-meta.js';
-import { generateFormContent } from './api/ai-generate.js';
+import {
+  generateFormContent,
+  getGeminiConnectionStatus,
+} from './api/ai-generate.js';
 
 function readRequestBody(req) {
   return new Promise((resolve) => {
@@ -48,6 +51,31 @@ function localApiDevPlugin(geminiApiKey) {
       });
 
       server.middlewares.use('/api/ai-generate', async (req, res) => {
+        if (req.method === 'GET') {
+          try {
+            const urlObj = new URL(req.url || '', 'http://localhost');
+            const runLiveTest = urlObj.searchParams.get('test') === '1';
+            const status = await getGeminiConnectionStatus(
+              { runLiveTest },
+              geminiApiKey
+            );
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(status));
+          } catch (err) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(
+              JSON.stringify({
+                configured: false,
+                connected: false,
+                message: err?.message || 'Gagal mengecek status Gemini API.',
+              })
+            );
+          }
+          return;
+        }
+
         if (req.method !== 'POST') {
           res.statusCode = 405;
           res.setHeader('Content-Type', 'application/json');
