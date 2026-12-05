@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  handleImageErrorWithDriveFallback,
+  normalizeImageUrl,
+} from '@/utils/imageUrl';
 
 const FLIP_DURATION_MS = 780;
 
@@ -153,8 +157,12 @@ export default function JournalSlideDeck({
                 className="parallax-gpu absolute inset-0 overflow-hidden rounded-2xl border border-white/35 bg-[#1B4A21] shadow-xl shadow-black/35 cursor-pointer focus:outline-none"
               >
                 <img
-                  src={slide.image}
+                  src={normalizeImageUrl(slide.image)}
                   alt=""
+                  referrerPolicy="no-referrer"
+                  onError={(event) =>
+                    handleImageErrorWithDriveFallback(event, slide.image)
+                  }
                   className="h-full w-full object-cover object-center transition-opacity duration-500"
                 />
                 <div
@@ -179,8 +187,12 @@ export default function JournalSlideDeck({
             {/* Left Static Base Half */}
             <div className="absolute top-0 right-1/2 bottom-0 left-0 overflow-hidden rounded-l-2xl">
               <img
-                src={leftBaseSlide.image}
+                src={normalizeImageUrl(leftBaseSlide.image)}
                 alt={leftBaseSlide.label}
+                referrerPolicy="no-referrer"
+                onError={(event) =>
+                  handleImageErrorWithDriveFallback(event, leftBaseSlide.image)
+                }
                 className="h-full w-[200%] max-w-none object-cover object-center"
               />
               {isFlipping && flipState.direction === 'prev' && (
@@ -191,8 +203,12 @@ export default function JournalSlideDeck({
             {/* Right Static Base Half */}
             <div className="absolute top-0 right-0 bottom-0 left-1/2 overflow-hidden rounded-r-2xl">
               <img
-                src={rightBaseSlide.image}
+                src={normalizeImageUrl(rightBaseSlide.image)}
                 alt={rightBaseSlide.label}
+                referrerPolicy="no-referrer"
+                onError={(event) =>
+                  handleImageErrorWithDriveFallback(event, rightBaseSlide.image)
+                }
                 className="h-full w-[200%] max-w-none -translate-x-1/2 object-cover object-center"
               />
               {isFlipping && flipState.direction === 'next' && (
@@ -246,8 +262,15 @@ export default function JournalSlideDeck({
                       className="absolute inset-0 overflow-hidden rounded-r-2xl shadow-2xl"
                     >
                       <img
-                        src={fromSlide.image}
+                        src={normalizeImageUrl(fromSlide.image)}
                         alt=""
+                        referrerPolicy="no-referrer"
+                        onError={(event) =>
+                          handleImageErrorWithDriveFallback(
+                            event,
+                            fromSlide.image
+                          )
+                        }
                         className="h-full w-[200%] max-w-none -translate-x-1/2 object-cover object-center"
                       />
                       <div className="animate-journal-shadow absolute inset-0 bg-gradient-to-l from-black/25 via-transparent to-black/35" />
@@ -263,8 +286,15 @@ export default function JournalSlideDeck({
                       className="absolute inset-0 overflow-hidden rounded-l-2xl shadow-2xl"
                     >
                       <img
-                        src={toSlide.image}
+                        src={normalizeImageUrl(toSlide.image)}
                         alt=""
+                        referrerPolicy="no-referrer"
+                        onError={(event) =>
+                          handleImageErrorWithDriveFallback(
+                            event,
+                            toSlide.image
+                          )
+                        }
                         className="h-full w-[200%] max-w-none object-cover object-center"
                       />
                       <div className="animate-journal-shadow absolute inset-0 bg-gradient-to-r from-black/20 via-transparent to-black/35" />
@@ -285,8 +315,15 @@ export default function JournalSlideDeck({
                       className="absolute inset-0 overflow-hidden rounded-l-2xl shadow-2xl"
                     >
                       <img
-                        src={fromSlide.image}
+                        src={normalizeImageUrl(fromSlide.image)}
                         alt=""
+                        referrerPolicy="no-referrer"
+                        onError={(event) =>
+                          handleImageErrorWithDriveFallback(
+                            event,
+                            fromSlide.image
+                          )
+                        }
                         className="h-full w-[200%] max-w-none object-cover object-center"
                       />
                       <div className="animate-journal-shadow absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-black/35" />
@@ -302,8 +339,15 @@ export default function JournalSlideDeck({
                       className="absolute inset-0 overflow-hidden rounded-r-2xl shadow-2xl"
                     >
                       <img
-                        src={toSlide.image}
+                        src={normalizeImageUrl(toSlide.image)}
                         alt=""
+                        referrerPolicy="no-referrer"
+                        onError={(event) =>
+                          handleImageErrorWithDriveFallback(
+                            event,
+                            toSlide.image
+                          )
+                        }
                         className="h-full w-[200%] max-w-none -translate-x-1/2 object-cover object-center"
                       />
                       <div className="animate-journal-shadow absolute inset-0 bg-gradient-to-l from-black/20 via-transparent to-black/35" />

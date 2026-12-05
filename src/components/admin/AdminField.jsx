@@ -15,6 +15,11 @@ import {
   isSupportedImageFile,
   optimizeImageFile,
 } from '@/utils/imageOptimizer';
+import {
+  getGoogleDriveFallbackUrl,
+  isGoogleDriveImageUrl,
+  normalizeImageUrl,
+} from '@/utils/imageUrl';
 
 export function SubTabBar({ tabs, activeKey, onChange, rightAction }) {
   return (
@@ -174,9 +179,12 @@ export function ImageUploadField({
   const [uploadStage, setUploadStage] = useState(''); // '' | 'converting' | 'uploading'
   const [isDragging, setIsDragging] = useState(false);
   const [convertInfo, setConvertInfo] = useState(null);
+  const [previewError, setPreviewError] = useState(false);
   const [error, setError] = useState('');
 
   const uploading = Boolean(uploadStage);
+  const displaySrc = normalizeImageUrl(value);
+  const isDriveUrl = isGoogleDriveImageUrl(value);
 
   const processFile = async (file) => {
     if (!file) return;
@@ -292,11 +300,28 @@ export function ImageUploadField({
           className="hidden"
         />
 
-        {value ? (
+        {displaySrc ? (
           <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-[#D5EBD7] bg-[#EEF8EF]">
             <img
-              src={value}
+              key={displaySrc}
+              src={displaySrc}
               alt={label}
+              referrerPolicy="no-referrer"
+              onLoad={() => setPreviewError(false)}
+              onError={(event) => {
+                const img = event.currentTarget;
+                const fallback = getGoogleDriveFallbackUrl(value);
+                if (
+                  fallback &&
+                  img.dataset.driveFallbackTried !== '1' &&
+                  img.src !== fallback
+                ) {
+                  img.dataset.driveFallbackTried = '1';
+                  img.src = fallback;
+                  return;
+                }
+                setPreviewError(true);
+              }}
               className="h-full w-full object-cover"
             />
             {uploading && (
@@ -376,12 +401,31 @@ export function ImageUploadField({
         type="text"
         value={value || ''}
         onChange={(e) => {
-          onChange(e.target.value);
+          const raw = e.target.value;
+          const normalized = isGoogleDriveImageUrl(raw)
+            ? normalizeImageUrl(raw)
+            : raw;
+          onChange(normalized);
           setConvertInfo(null);
+          setPreviewError(false);
         }}
-        placeholder="Atau tempel URL gambar..."
+        placeholder="Atau tempel URL gambar / link share Google Drive..."
         className="py-1.5 text-xs"
       />
+      {isDriveUrl && !previewError && (
+        <p className="text-[11px] font-medium text-[#25612B]">
+          Link Google Drive otomatis dikonversi. Pastikan akses file diatur ke{' '}
+          <strong>&ldquo;Siapa saja yang memiliki link&rdquo;</strong>.
+        </p>
+      )}
+      {previewError && value && (
+        <p className="text-[11px] font-medium text-amber-700">
+          Preview foto belum bisa dimuat.{' '}
+          {isDriveUrl
+            ? 'Pastikan file di Google Drive sudah diatur ke "Siapa saja yang memiliki link" (Viewer).'
+            : 'Periksa kembali apakah URL gambar valid dan dapat diakses publik.'}
+        </p>
+      )}
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
     </div>
   );

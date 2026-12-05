@@ -12,6 +12,10 @@ import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import JournalSlideDeck from '@/components/sections/JournalSlideDeck';
 import { useSectionParallax } from '@/hooks/useParallax';
 import { useSiteContent } from '@/context/ContentContext';
+import {
+  handleImageErrorWithDriveFallback,
+  normalizeImageUrl,
+} from '@/utils/imageUrl';
 
 const SLIDE_INTERVAL_MS = 5000;
 
@@ -72,8 +76,12 @@ export default function HeroSection() {
                 className="relative h-full w-full shrink-0 overflow-hidden"
               >
                 <img
-                  src={slide.image}
+                  src={normalizeImageUrl(slide.image)}
                   alt={slide.label}
+                  referrerPolicy="no-referrer"
+                  onError={(event) =>
+                    handleImageErrorWithDriveFallback(event, slide.image)
+                  }
                   className={`h-full w-full object-cover object-center transition-transform duration-[5000ms] ease-linear ${
                     idx === safeIndex ? 'scale-[1.03]' : 'scale-100'
                   }`}
