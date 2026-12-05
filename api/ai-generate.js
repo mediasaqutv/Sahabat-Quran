@@ -195,6 +195,25 @@ async function getAvailableGeminiModels(apiKey, forceRefresh = false) {
   return fallbackList;
 }
 
+function isQuotaExceededError(status, message = '') {
+  if (status === 429) return true;
+  const text = String(message || '').toLowerCase();
+  return /(resource_exhausted|quota|rate.?limit|too many requests|exceeded your current|limit.*exceeded|insufficient.*quota|billing)/i.test(
+    text
+  );
+}
+
+function extractRetrySeconds(message = '') {
+  const match = String(message || '').match(
+    /(?:retry in|try again in)\s+([\d.]+)\s*(s|sec|second|m|min)/i
+  );
+  if (!match) return null;
+  const num = parseFloat(match[1]);
+  if (Number.isNaN(num)) return null;
+  const unit = match[2].toLowerCase();
+  return unit.startsWith('m') ? Math.ceil(num * 60) : Math.ceil(num);
+}
+
 async function callGemini(
   apiKey,
   { fieldType, label, currentValue, context },
@@ -226,6 +245,9 @@ async function callGemini(
 
   const models = await getAvailableGeminiModels(apiKey, forceRefreshModels);
   const errors = [];
+  let quotaExhausted = false;
+  let quotaErrorMessage = '';
+  let retryAfterSeconds = null;
 
   for (const model of models) {
     const res = await fetch(
@@ -246,12 +268,23 @@ async function callGemini(
     );
 
     if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
       try {
         const errJson = await res.json();
-        errors.push(`${model}: ${errJson?.error?.message || `HTTP ${res.status}`}`);
+        msg = errJson?.error?.message || msg;
       } catch {
-        errors.push(`${model}: HTTP ${res.status}`);
+        // Gunakan fallback HTTP status
       }
+
+      if (isQuotaExceededError(res.status, msg)) {
+        quotaExhausted = true;
+        if (!quotaErrorMessage) quotaErrorMessage = msg;
+        const retry = extractRetrySeconds(msg);
+        if (retry && (!retryAfterSeconds || retry < retryAfterSeconds)) {
+          retryAfterSeconds = retry;
+        }
+      }
+      errors.push(`${model}: ${msg}`);
       continue;
     }
 
@@ -263,16 +296,34 @@ async function callGemini(
         .join('')
         .trim() || '';
 
+    const usageMeta = json?.usageMetadata || null;
+    const usage = usageMeta
+      ? {
+          promptTokens: Number(usageMeta.promptTokenCount || 0),
+          outputTokens: Number(usageMeta.candidatesTokenCount || 0),
+          totalTokens: Number(usageMeta.totalTokenCount || 0),
+        }
+      : null;
+
     if (raw) {
       return {
         text: raw.replace(/^["'`]+|["'`]+$/g, '').trim(),
         model,
+        usage,
+        quotaExhausted: false,
       };
     }
     errors.push(`${model}: respons kosong`);
   }
 
-  return { text: '', error: errors[0] || 'Tidak ada model Gemini yang tersedia.' };
+  return {
+    text: '',
+    quotaExhausted,
+    retryAfterSeconds,
+    error: quotaExhausted
+      ? quotaErrorMessage || 'Kuota / token Gemini API telah habis.'
+      : errors[0] || 'Tidak ada model Gemini yang tersedia.',
+  };
 }
 
 export async function getGeminiConnectionStatus(
@@ -284,6 +335,8 @@ export async function getGeminiConnectionStatus(
     return {
       configured: false,
       connected: false,
+      quotaStatus: 'unconfigured',
+      quotaExhausted: false,
       message: 'GEMINI_API_KEY belum diisi di .env / Environment Variables.',
     };
   }
@@ -292,7 +345,10 @@ export async function getGeminiConnectionStatus(
     return {
       configured: true,
       connected: true,
-      message: 'GEMINI_API_KEY terdeteksi di server.',
+      quotaStatus: 'unknown',
+      quotaExhausted: false,
+      message:
+        'GEMINI_API_KEY terdeteksi di server. Klik "Tes Koneksi & Cek Token" untuk memastikan kuota token masih tersedia.',
     };
   }
 
@@ -312,15 +368,33 @@ export async function getGeminiConnectionStatus(
       return {
         configured: true,
         connected: true,
+        quotaStatus: 'ok',
+        quotaExhausted: false,
         model: ping.model,
         sample: ping.text,
-        message: `Terhubung penuh ke Google Gemini (${ping.model}).`,
+        usage: ping.usage,
+        message: `Terhubung penuh ke Google Gemini (${ping.model}). Token / kuota masih tersedia.`,
+      };
+    }
+
+    if (ping.quotaExhausted) {
+      return {
+        configured: true,
+        connected: true,
+        quotaStatus: 'exhausted',
+        quotaExhausted: true,
+        retryAfterSeconds: ping.retryAfterSeconds,
+        message:
+          ping.error ||
+          'Token / kuota Gemini API habis (429 RESOURCE_EXHAUSTED).',
       };
     }
 
     return {
       configured: true,
       connected: false,
+      quotaStatus: 'error',
+      quotaExhausted: false,
       message:
         ping.error ||
         'API key terdeteksi, tetapi gagal menghubungi server Gemini.',
@@ -329,6 +403,8 @@ export async function getGeminiConnectionStatus(
     return {
       configured: true,
       connected: false,
+      quotaStatus: 'error',
+      quotaExhausted: false,
       message: err?.message || 'Gagal melakukan tes koneksi ke Gemini API.',
     };
   }
@@ -336,12 +412,27 @@ export async function getGeminiConnectionStatus(
 
 export async function generateFormContent(payload, envApiKey = '') {
   const apiKey = (envApiKey || process.env.GEMINI_API_KEY || '').trim();
+  let quotaExhausted = false;
+  let retryAfterSeconds = null;
+  let quotaMessage = '';
 
   if (apiKey) {
     try {
       const aiRes = await callGemini(apiKey, payload);
       if (aiRes?.text) {
-        return { text: aiRes.text, source: 'gemini', model: aiRes.model };
+        return {
+          text: aiRes.text,
+          source: 'gemini',
+          model: aiRes.model,
+          usage: aiRes.usage,
+          quotaExhausted: false,
+        };
+      }
+      if (aiRes?.quotaExhausted) {
+        quotaExhausted = true;
+        retryAfterSeconds = aiRes.retryAfterSeconds || null;
+        quotaMessage =
+          aiRes.error || 'Token / kuota Gemini API habis (limit tercapai).';
       }
     } catch {
       // Fallback otomatis ke generator cerdas jika API error
@@ -351,6 +442,9 @@ export async function generateFormContent(payload, envApiKey = '') {
   return {
     text: generateSmartFallback(payload),
     source: 'template',
+    quotaExhausted,
+    retryAfterSeconds,
+    quotaMessage,
   };
 }
 

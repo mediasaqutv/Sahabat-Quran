@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   Database,
@@ -24,7 +26,11 @@ import Button from '@/components/common/Button';
 import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
-import { checkGeminiStatus } from '@/services/aiGenerate';
+import {
+  checkGeminiStatus,
+  GEMINI_QUOTA_EVENT,
+  GEMINI_USAGE_EVENT,
+} from '@/services/aiGenerate';
 import AdminLogin from '@/pages/admin/AdminLogin';
 import HomeEditor from '@/pages/admin/editors/HomeEditor';
 import ProgramsEditor from '@/pages/admin/editors/ProgramsEditor';
@@ -83,14 +89,67 @@ export default function AdminPage() {
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [geminiStatus, setGeminiStatus] = useState(null);
+  const [quotaPopup, setQuotaPopup] = useState(null);
   const [drafts, setDrafts] = useState(content);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Cek status koneksi Gemini API untuk indikator di sidebar
+  // Cek status koneksi Gemini API & pantau event token habis untuk sidebar + pop-up
   useEffect(() => {
     checkGeminiStatus(false).then(setGeminiStatus);
+
+    const handleQuotaExhausted = (event) => {
+      const detail = event?.detail || {};
+      setGeminiStatus((prev) => ({
+        ...(prev || {}),
+        configured: true,
+        connected: true,
+        quotaStatus: 'exhausted',
+        quotaExhausted: true,
+        retryAfterSeconds: detail.retryAfterSeconds || null,
+        message:
+          detail.message || 'Token / kuota Gemini API telah mencapai batas.',
+      }));
+      setQuotaPopup({
+        message:
+          detail.message ||
+          'Token / kuota Gemini API untuk akun ini telah habis.',
+        retryAfterSeconds: detail.retryAfterSeconds || null,
+      });
+    };
+
+    const handleUsageUpdated = (event) => {
+      const stats = event?.detail;
+      if (stats && !stats.quotaExhausted) {
+        setGeminiStatus((prev) =>
+          prev
+            ? {
+                ...prev,
+                quotaExhausted: false,
+                quotaStatus: stats.requests > 0 ? 'ok' : prev.quotaStatus,
+              }
+            : prev
+        );
+      }
+    };
+
+    window.addEventListener(GEMINI_QUOTA_EVENT, handleQuotaExhausted);
+    window.addEventListener(GEMINI_USAGE_EVENT, handleUsageUpdated);
+    return () => {
+      window.removeEventListener(GEMINI_QUOTA_EVENT, handleQuotaExhausted);
+      window.removeEventListener(GEMINI_USAGE_EVENT, handleUsageUpdated);
+    };
   }, []);
+
+  // Tutup pop-up token habis dengan tombol Escape
+  useEffect(() => {
+    if (!quotaPopup) return undefined;
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') setQuotaPopup(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [quotaPopup]);
 
   // Sync draft saat data remote selesai dimuat
   useEffect(() => {
@@ -217,8 +276,11 @@ export default function AdminPage() {
 
   const currentTabMeta = TABS.find((t) => t.key === activeTab) || TABS[0];
   const isEditableTab = activeTab !== 'supabase' && activeTab !== 'gemini';
+  const isGeminiExhausted = Boolean(
+    geminiStatus?.quotaExhausted || geminiStatus?.quotaStatus === 'exhausted'
+  );
   const isGeminiReady = Boolean(
-    geminiStatus?.configured && geminiStatus?.connected
+    geminiStatus?.configured && geminiStatus?.connected && !isGeminiExhausted
   );
 
   return (
@@ -307,16 +369,24 @@ export default function AdminPage() {
                 {tab.key === 'gemini' && geminiStatus !== null && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      isGeminiReady
+                      isGeminiExhausted
                         ? isActive
-                          ? 'bg-[#EEF8EF] text-[#25612B]'
-                          : 'bg-[#4FC359]/25 text-white'
-                        : isActive
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-[#D0B566]/30 text-[#FBF7EC]'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-red-500/90 text-white'
+                        : isGeminiReady
+                          ? isActive
+                            ? 'bg-[#EEF8EF] text-[#25612B]'
+                            : 'bg-[#4FC359]/25 text-white'
+                          : isActive
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-[#D0B566]/30 text-[#FBF7EC]'
                     }`}
                   >
-                    {isGeminiReady ? 'Aktif' : 'Belum'}
+                    {isGeminiExhausted
+                      ? 'Habis'
+                      : isGeminiReady
+                        ? 'Aktif'
+                        : 'Belum'}
                   </span>
                 )}
               </button>
@@ -486,6 +556,107 @@ export default function AdminPage() {
           )}
         </main>
       </div>
+
+      {/* Pop-up Peringatan Token / Kuota Gemini AI Habis */}
+      {quotaPopup &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gemini-quota-popup-title"
+            onClick={() => setQuotaPopup(null)}
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(event) => event.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-2xl border border-red-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-red-100 bg-red-50 px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs">
+                    <AlertTriangle size={20} />
+                  </div>
+                  <div>
+                    <h2
+                      id="gemini-quota-popup-title"
+                      className="text-base font-bold text-red-900"
+                    >
+                      Token / Kuota Gemini AI Habis
+                    </h2>
+                    <p className="text-[11px] font-medium text-red-700">
+                      Batas pemakaian gratis API saat ini telah tercapai
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuotaPopup(null)}
+                  aria-label="Tutup peringatan"
+                  className="rounded-lg p-1 text-red-500 transition-colors hover:bg-red-100 hover:text-red-800 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-3.5 px-5 py-4 text-xs leading-relaxed text-slate-600">
+                <div className="rounded-xl border border-red-100 bg-red-50/50 p-3 text-[11px] text-red-800">
+                  {quotaPopup.message}
+                  {quotaPopup.retryAfterSeconds && (
+                    <p className="mt-1 font-bold">
+                      Estimasi bisa dicoba lagi dalam ±{quotaPopup.retryAfterSeconds}{' '}
+                      detik.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-[#D5EBD7] bg-[#F7FBF7] p-3 text-slate-700">
+                  <p className="font-bold text-[#25612B]">
+                    Tombol ✨ Auto tetap bisa dipakai
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Sementara kuota Gemini habis, form otomatis beralih ke mode{' '}
+                    <strong>Template Cerdas lokal</strong>. Untuk kembali
+                    memakai AI Gemini, tunggu reset kuota atau ganti API Key di
+                    Google AI Studio.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3.5">
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#D5EBD7] bg-white px-3.5 py-2 text-xs font-semibold text-[#37853F] hover:bg-[#EEF8EF]"
+                >
+                  Google AI Studio
+                  <ExternalLink size={12} />
+                </a>
+                {activeTab !== 'gemini' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('gemini');
+                      setQuotaPopup(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-105 cursor-pointer"
+                  >
+                    <Sparkles size={13} />
+                    Cek Koneksi Gemini
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setQuotaPopup(null)}
+                  className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900 cursor-pointer"
+                >
+                  Mengerti
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
