@@ -10,6 +10,7 @@ import {
   TextInput,
 } from '@/components/admin/AdminField';
 import { extractYouTubeId, fetchYouTubeMetaClient } from '@/data/galleryData';
+import { getTodayDateValue } from '@/utils/galleryDate';
 
 export default function GalleryEditor({ data, onChange }) {
   const [subTab, setSubTab] = useState('photos');
@@ -78,6 +79,7 @@ export default function GalleryEditor({ data, onChange }) {
         {
           id: `foto-${Date.now()}`,
           category: selectableCategories[0] || 'Tahsin',
+          date: getTodayDateValue(),
           title: 'Foto Kegiatan Baru',
           description: '',
           image: '',
@@ -233,28 +235,36 @@ export default function GalleryEditor({ data, onChange }) {
                   onChange={(url) => updatePhoto(idx, 'image', url)}
                 />
 
+                <Field
+                  label="Judul Foto"
+                  autoGen={{
+                    fieldType: 'title',
+                    currentValue: photo.title,
+                    context: photo.category,
+                    onResult: (val) => updatePhoto(idx, 'title', val),
+                  }}
+                >
+                  <TextInput
+                    value={photo.title}
+                    onChange={(e) =>
+                      updatePhoto(idx, 'title', e.target.value)
+                    }
+                  />
+                </Field>
+
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <Field
-                    label="Judul Foto"
-                    autoGen={{
-                      fieldType: 'title',
-                      currentValue: photo.title,
-                      context: photo.category,
-                      onResult: (val) => updatePhoto(idx, 'title', val),
-                    }}
-                  >
-                    <TextInput
-                      value={photo.title}
-                      onChange={(e) =>
-                        updatePhoto(idx, 'title', e.target.value)
-                      }
-                    />
-                  </Field>
                   <Field label="Kategori">
                     <CategorySelect
                       value={photo.category}
                       options={selectableCategories}
                       onChange={(val) => updatePhoto(idx, 'category', val, val)}
+                    />
+                  </Field>
+                  <Field label="Tanggal Foto">
+                    <TextInput
+                      type="date"
+                      value={photo.date || ''}
+                      onChange={(e) => updatePhoto(idx, 'date', e.target.value)}
                     />
                   </Field>
                 </div>

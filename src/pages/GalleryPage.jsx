@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpDown,
   ArrowUpRight,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Expand,
@@ -29,6 +30,7 @@ import {
   handleImageErrorWithDriveFallback,
   normalizeImageUrl,
 } from '@/utils/imageUrl';
+import { formatGalleryDateId, sortGalleryPhotos } from '@/utils/galleryDate';
 import pavilionBg from '@/assets/images/pavilion-bg.jpg';
 
 const PHOTO_SORT_OPTIONS = [
@@ -57,6 +59,10 @@ function parseDurationToSeconds(durationText = '') {
   return parts.reduce((acc, part) => acc * 60 + part, 0);
 }
 
+const DESKTOP_PHOTOS_PER_SLIDE = 6; // 3 kolom x 2 baris di desktop (lg+)
+const MOBILE_PHOTOS_PER_SLIDE = 2; // 2 kolom x 1 baris di mobile/tablet (< lg)
+const GALLERY_AUTO_SLIDE_MS = 5000;
+
 export default function GalleryPage() {
   useDocumentTitle('Gallery');
   const { content } = useSiteContent();
@@ -65,9 +71,16 @@ export default function GalleryPage() {
   const videos = gallery.videos || [];
   const categories = gallery.categories || ['Semua'];
 
+  const [isDesktopGrid, setIsDesktopGrid] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true
+  );
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [photoSort, setPhotoSort] = useState('newest');
   const [photoSearch, setPhotoSearch] = useState('');
+  const [photoSlidePage, setPhotoSlidePage] = useState(0);
+  const [isGalleryPaused, setIsGalleryPaused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   const [activeVideoCategory, setActiveVideoCategory] = useState('Semua');
@@ -75,8 +88,23 @@ export default function GalleryPage() {
   const [autoVideoMeta, setAutoVideoMeta] = useState({});
 
   const catScrollRef = useRef(null);
+  const galleryTouchStartX = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const photosPerSlide = isDesktopGrid
+    ? DESKTOP_PHOTOS_PER_SLIDE
+    : MOBILE_PHOTOS_PER_SLIDE;
+
+  // Sesuaikan jumlah foto per slide saat ukuran layar berubah (desktop 3x2 vs mobile 2x1)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (event) => setIsDesktopGrid(event.matches);
+    setIsDesktopGrid(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   const youtubeChannelUrl =
     content.contact.info.socials?.find((item) => item.name === 'YouTube')
@@ -147,7 +175,7 @@ export default function GalleryPage() {
     return counts;
   }, [photos]);
 
-  // Filter & sortir foto
+  // Filter & sortir foto (mendukung urutan tanggal Terbaru / Terlama)
   const filteredItems = useMemo(() => {
     const q = photoSearch.trim().toLowerCase();
     const list = photos.filter((item) => {
@@ -158,33 +186,13 @@ export default function GalleryPage() {
       return (
         String(item.title || '').toLowerCase().includes(q) ||
         String(item.description || '').toLowerCase().includes(q) ||
-        String(item.category || '').toLowerCase().includes(q)
+        String(item.category || '').toLowerCase().includes(q) ||
+        String(item.date || '').toLowerCase().includes(q) ||
+        formatGalleryDateId(item.date).toLowerCase().includes(q)
       );
     });
 
-    const sorted = [...list];
-    if (photoSort === 'oldest') {
-      sorted.reverse();
-    } else if (photoSort === 'title-asc') {
-      sorted.sort((a, b) =>
-        String(a.title || '').localeCompare(String(b.title || ''), 'id')
-      );
-    } else if (photoSort === 'title-desc') {
-      sorted.sort((a, b) =>
-        String(b.title || '').localeCompare(String(a.title || ''), 'id')
-      );
-    } else if (photoSort === 'category-asc') {
-      sorted.sort((a, b) => {
-        const catCmp = String(a.category || '').localeCompare(
-          String(b.category || ''),
-          'id'
-        );
-        return catCmp !== 0
-          ? catCmp
-          : String(a.title || '').localeCompare(String(b.title || ''), 'id');
-      });
-    }
-    return sorted;
+    return sortGalleryPhotos(list, photoSort);
   }, [photos, activeCategory, photoSearch, photoSort]);
 
   const hasActivePhotoFilter =
@@ -192,10 +200,69 @@ export default function GalleryPage() {
     photoSort !== 'newest' ||
     photoSearch.trim() !== '';
 
+  // Kelompokkan foto per slide: desktop 3x2 (6 foto), mobile 2x2 (4 foto)
+  const photoSlides = useMemo(() => {
+    const pages = [];
+    for (let i = 0; i < filteredItems.length; i += photosPerSlide) {
+      pages.push(filteredItems.slice(i, i + photosPerSlide));
+    }
+    return pages;
+  }, [filteredItems, photosPerSlide]);
+
+  const totalPhotoSlides = photoSlides.length;
+  const safePhotoSlide = Math.min(
+    photoSlidePage,
+    Math.max(0, totalPhotoSlides - 1)
+  );
+
+  // Reset ke slide pertama saat filter/sortir/pencarian berubah
+  useEffect(() => {
+    setPhotoSlidePage(0);
+  }, [activeCategory, photoSort, photoSearch]);
+
+  const goPrevPhotoSlide = () => {
+    if (totalPhotoSlides <= 1) return;
+    setPhotoSlidePage(
+      (prev) => (prev - 1 + totalPhotoSlides) % totalPhotoSlides
+    );
+  };
+
+  const goNextPhotoSlide = () => {
+    if (totalPhotoSlides <= 1) return;
+    setPhotoSlidePage((prev) => (prev + 1) % totalPhotoSlides);
+  };
+
+  // Auto-slide galeri foto (berhenti sementara saat kursor di atas foto atau lightbox terbuka)
+  useEffect(() => {
+    if (totalPhotoSlides <= 1 || isGalleryPaused || lightboxIndex !== null) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setPhotoSlidePage((prev) => (prev + 1) % totalPhotoSlides);
+    }, GALLERY_AUTO_SLIDE_MS);
+
+    return () => window.clearInterval(timer);
+  }, [totalPhotoSlides, isGalleryPaused, lightboxIndex, safePhotoSlide]);
+
+  const handleGalleryTouchStart = (event) => {
+    galleryTouchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleGalleryTouchEnd = (event) => {
+    if (galleryTouchStartX.current === null || totalPhotoSlides <= 1) return;
+    const endX =
+      event.changedTouches[0]?.clientX ?? galleryTouchStartX.current;
+    const delta = endX - galleryTouchStartX.current;
+    galleryTouchStartX.current = null;
+    if (delta > 45) goPrevPhotoSlide();
+    else if (delta < -45) goNextPhotoSlide();
+  };
+
   const resetPhotoFilters = () => {
     setActiveCategory('Semua');
     setPhotoSort('newest');
     setPhotoSearch('');
+    setPhotoSlidePage(0);
     setLightboxIndex(null);
   };
 
@@ -326,8 +393,8 @@ export default function GalleryPage() {
             className="rounded-2xl border border-[#D5EBD7] bg-white/95 p-3 shadow-md shadow-[#37853F]/6 backdrop-blur-md sm:p-4"
           >
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              {/* Baris Kategori Horizontal + Tombol Geser */}
-              <div className="relative flex min-w-0 flex-1 items-center gap-1.5">
+              {/* Baris Kategori Horizontal + Tombol Geser (sembunyikan di mobile agar ringkas) */}
+              <div className="relative hidden min-w-0 flex-1 items-center gap-1.5 sm:flex">
                 {canScrollLeft && (
                   <button
                     type="button"
@@ -390,8 +457,8 @@ export default function GalleryPage() {
               {/* Divider vertikal di desktop */}
               <div className="hidden h-7 w-px shrink-0 bg-[#D5EBD7] lg:block" />
 
-              {/* Kontrol Cari & Sortir */}
-              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              {/* Kontrol Cari & Sortir (tampil di mobile & desktop) */}
+              <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
                   <Search
                     size={14}
@@ -451,8 +518,8 @@ export default function GalleryPage() {
               </div>
             </div>
 
-            {/* Info jumlah hasil & tombol reset */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF8EF] pt-2.5 text-[11px] text-slate-500">
+            {/* Info jumlah hasil, indikator slide, & tombol reset (tablet & desktop saja) */}
+            <div className="mt-2.5 hidden flex-wrap items-center justify-between gap-2 border-t border-[#EEF8EF] pt-2.5 text-[11px] text-slate-500 sm:flex">
               <span>
                 Menampilkan{' '}
                 <strong className="text-[#37853F]">{filteredItems.length}</strong>{' '}
@@ -466,65 +533,187 @@ export default function GalleryPage() {
                 )}
               </span>
 
-              {hasActivePhotoFilter && (
-                <button
-                  type="button"
-                  onClick={resetPhotoFilters}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#EEF8EF] px-2.5 py-1 text-[11px] font-semibold text-[#37853F] transition-colors hover:bg-[#37853F] hover:text-white cursor-pointer"
-                >
-                  <RotateCcw size={11} />
-                  Reset Filter
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {totalPhotoSlides > 1 && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D5EBD7] bg-[#F7FBF7] px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    <button
+                      type="button"
+                      onClick={goPrevPhotoSlide}
+                      aria-label="Slide foto sebelumnya"
+                      className="flex h-5 w-5 items-center justify-center rounded-full text-[#37853F] transition-colors hover:bg-[#EEF8EF] cursor-pointer"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
+                    <span>
+                      Slide{' '}
+                      <strong className="text-[#37853F]">
+                        {safePhotoSlide + 1}
+                      </strong>{' '}
+                      / {totalPhotoSlides}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={goNextPhotoSlide}
+                      aria-label="Slide foto berikutnya"
+                      className="flex h-5 w-5 items-center justify-center rounded-full text-[#37853F] transition-colors hover:bg-[#EEF8EF] cursor-pointer"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                )}
+
+                {hasActivePhotoFilter && (
+                  <button
+                    type="button"
+                    onClick={resetPhotoFilters}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#EEF8EF] px-2.5 py-1 text-[11px] font-semibold text-[#37853F] transition-colors hover:bg-[#37853F] hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw size={11} />
+                    Reset Filter
+                  </button>
+                )}
+              </div>
             </div>
           </nav>
 
-          {/* Photo Grid */}
+          {/* Photo Grid Carousel: 3 Kolom x 2 Baris (desktop) / 2x2 (mobile), auto-slide */}
           {filteredItems.length > 0 ? (
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredItems.map((item, idx) => (
-                <RevealOnScroll key={item.id || idx} delay={(idx % 3) * 80}>
-                  <figure className="group relative overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/12">
-                    <button
-                      type="button"
-                      onClick={() => openLightbox(idx)}
-                      className="block w-full text-left cursor-pointer focus:outline-none"
-                      aria-label={`Perbesar foto ${item.title}`}
+            <div
+              className="mt-8"
+              onMouseEnter={() => setIsGalleryPaused(true)}
+              onMouseLeave={() => setIsGalleryPaused(false)}
+            >
+              <div
+                onTouchStart={handleGalleryTouchStart}
+                onTouchEnd={handleGalleryTouchEnd}
+                className="-mx-1 overflow-hidden px-1 py-2"
+              >
+                <div
+                  className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{
+                    transform: `translate3d(-${safePhotoSlide * 100}%, 0, 0)`,
+                  }}
+                >
+                  {photoSlides.map((slideItems, pageIdx) => (
+                    <div
+                      key={pageIdx}
+                      className="grid w-full shrink-0 grid-cols-2 gap-3.5 px-0.5 sm:gap-6 lg:grid-cols-3"
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden bg-[#EEF8EF]">
-                        <img
-                          src={normalizeImageUrl(item.image)}
-                          alt={item.title}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={(event) =>
-                            handleImageErrorWithDriveFallback(event, item.image)
-                          }
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-108"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#1D4B22]/75 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-85" />
+                      {slideItems.map((item, localIdx) => {
+                        const globalIdx = pageIdx * photosPerSlide + localIdx;
+                        return (
+                          <figure
+                            key={item.id || globalIdx}
+                            className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#D5EBD7] bg-white shadow-md shadow-[#37853F]/5 transition-all duration-300 hover:-translate-y-1 hover:border-[#4FC359] hover:shadow-xl hover:shadow-[#37853F]/12"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openLightbox(globalIdx)}
+                              className="flex h-full w-full flex-col text-left cursor-pointer focus:outline-none"
+                              aria-label={`Perbesar foto ${item.title}`}
+                            >
+                              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EEF8EF]">
+                                <img
+                                  src={normalizeImageUrl(item.image)}
+                                  alt={item.title}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={(event) =>
+                                    handleImageErrorWithDriveFallback(
+                                      event,
+                                      item.image
+                                    )
+                                  }
+                                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-108"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#1D4B22]/75 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-85" />
 
-                        <span className="absolute top-3.5 left-3.5 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                          {item.category}
-                        </span>
+                                <span className="absolute top-2.5 left-2.5 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md sm:top-3.5 sm:left-3.5 sm:px-3 sm:py-1 sm:text-[11px]">
+                                  {item.category}
+                                </span>
 
-                        <span className="absolute right-3.5 bottom-3.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100">
-                          <Expand size={15} />
-                        </span>
-                      </div>
+                                <span className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 sm:h-9 sm:w-9">
+                                  <Expand size={15} />
+                                </span>
+                              </div>
 
-                      <figcaption className="p-5">
-                        <h2 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#37853F]">
-                          {item.title}
-                        </h2>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                          {item.description}
-                        </p>
-                      </figcaption>
-                    </button>
-                  </figure>
-                </RevealOnScroll>
-              ))}
+                              <figcaption className="flex flex-1 flex-col p-3.5 sm:p-5">
+                                {item.date && (
+                                  <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#8E732B] sm:text-[11px]">
+                                    <Calendar size={11} className="shrink-0" />
+                                    {formatGalleryDateId(item.date)}
+                                  </span>
+                                )}
+                                <h2 className="line-clamp-2 text-xs font-bold text-slate-900 transition-colors group-hover:text-[#37853F] sm:text-base">
+                                  {item.title}
+                                </h2>
+                                {item.description && (
+                                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600 sm:mt-1.5 sm:text-sm">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </figcaption>
+                            </button>
+                          </figure>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Kontrol Slide Bawah (muncul jika lebih dari 1 slide) */}
+              {totalPhotoSlides > 1 && (
+                <div className="mt-5 flex items-center justify-between gap-2 rounded-2xl border border-[#D5EBD7] bg-[#F9FDF9] px-3 py-2.5 sm:mt-6 sm:px-5 sm:py-3">
+                  <button
+                    type="button"
+                    onClick={goPrevPhotoSlide}
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#D5EBD7] bg-white px-3 py-2 text-xs font-semibold text-[#37853F] transition-colors hover:border-[#37853F] hover:bg-[#EEF8EF] cursor-pointer sm:px-4"
+                  >
+                    <ChevronLeft size={15} />
+                    <span className="hidden sm:inline">Sebelumnya</span>
+                  </button>
+
+                  {/* Mobile: teks ringkas Slide X / Y; Desktop: tombol angka slide */}
+                  <span className="text-xs font-semibold text-slate-600 sm:hidden">
+                    Slide{' '}
+                    <strong className="text-[#37853F]">
+                      {safePhotoSlide + 1}
+                    </strong>{' '}
+                    / {totalPhotoSlides}
+                  </span>
+
+                  <div className="hidden flex-wrap items-center justify-center gap-1.5 sm:flex">
+                    {photoSlides.map((_, idx) => {
+                      const isActive = idx === safePhotoSlide;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setPhotoSlidePage(idx)}
+                          aria-label={`Buka slide foto ${idx + 1}`}
+                          className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-gradient-to-r from-[#37853F] to-[#4FC359] text-white shadow-sm'
+                              : 'border border-[#D5EBD7] bg-white text-slate-600 hover:border-[#4FC359] hover:text-[#37853F]'
+                          }`}
+                        >
+                          {idx + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={goNextPhotoSlide}
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#37853F] to-[#4FC359] px-3 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-105 cursor-pointer sm:px-4"
+                  >
+                    <span className="hidden sm:inline">Berikutnya</span>
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-10 rounded-2xl border border-dashed border-[#D5EBD7] bg-[#F7FBF7] px-6 py-14 text-center">
@@ -773,9 +962,17 @@ export default function GalleryPage() {
 
               <div className="flex flex-col justify-between gap-3 border-t border-[#EEF8EF] bg-white p-4 sm:flex-row sm:items-center sm:p-6">
                 <div className="min-w-0">
-                  <span className="text-[11px] font-bold tracking-[0.18em] text-[#B39644] uppercase">
-                    {currentItem.category}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold tracking-[0.18em] text-[#B39644] uppercase">
+                      {currentItem.category}
+                    </span>
+                    {currentItem.date && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF7EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#8E732B]">
+                        <Calendar size={11} />
+                        {formatGalleryDateId(currentItem.date)}
+                      </span>
+                    )}
+                  </div>
                   <h3 className="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">
                     {currentItem.title}
                   </h3>

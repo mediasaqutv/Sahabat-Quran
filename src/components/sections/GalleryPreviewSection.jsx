@@ -9,6 +9,7 @@ import {
   handleImageErrorWithDriveFallback,
   normalizeImageUrl,
 } from '@/utils/imageUrl';
+import { sortGalleryPhotos } from '@/utils/galleryDate';
 
 export default function GalleryPreviewSection() {
   const { content } = useSiteContent();
@@ -27,7 +28,10 @@ export default function GalleryPreviewSection() {
   const bottomButtonText =
     previewText.bottomButtonText || 'Jelajahi Halaman Galeri';
 
-  const allPhotos = (gallery.photos || []).filter((item) => item?.image);
+  const allPhotos = sortGalleryPhotos(
+    (gallery.photos || []).filter((item) => item?.image),
+    'newest'
+  );
   const videoCount = (gallery.videos || []).length;
 
   if (!allPhotos.length) return null;
