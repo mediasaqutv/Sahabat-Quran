@@ -30,6 +30,11 @@ export const CONTACT_INFO = {
       handle: "saqu",
       href: 'https://facebook.com/saqu.or.id',
     },
+    {
+      name: 'TikTok',
+      handle: '@saqu.or.id',
+      href: 'https://www.tiktok.com/@saqu.or.id',
+    },
   ],
 };
 

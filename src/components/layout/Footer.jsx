@@ -10,13 +10,30 @@ import {
 import { TransitionLink as Link } from '@/components/common/TransitionLink';
 import Container from '@/components/common/Container';
 import { NAV_LINKS } from '@/data/navigation';
+import { CONTACT_INFO } from '@/data/contact';
 import { useSiteContent } from '@/context/ContentContext';
 import logoSaqu from '@/assets/images/logo-saqu.jpg';
+
+function TikTokIcon({ size = 17, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+    </svg>
+  );
+}
 
 const SOCIAL_ICONS = {
   Instagram,
   YouTube: Youtube,
   Facebook,
+  TikTok: TikTokIcon,
 };
 
 export default function Footer() {
@@ -24,6 +41,19 @@ export default function Footer() {
   const { content, getWhatsAppUrl } = useSiteContent();
   const contactInfo = content.contact.info;
   const footerDesc = content.contact.footerDescription;
+
+  // Pastikan sosial media baru (seperti TikTok) tetap muncul walau data Supabase lama belum menyimpannya
+  const savedSocials = contactInfo.socials || [];
+  const mergedSocials = [
+    ...savedSocials,
+    ...CONTACT_INFO.socials.filter(
+      (def) =>
+        !savedSocials.some(
+          (item) =>
+            String(item?.name || '').toLowerCase() === def.name.toLowerCase()
+        )
+    ),
+  ];
 
   return (
     <footer className="border-t border-[#D0B566]/40 bg-gradient-to-br from-[#235B29] via-[#37853F] to-[#4FC359] text-white">
@@ -52,7 +82,7 @@ export default function Footer() {
                 Media Sosial
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                {(contactInfo.socials || []).map((social, idx) => {
+                {mergedSocials.map((social, idx) => {
                   const Icon = SOCIAL_ICONS[social.name] || Instagram;
                   return (
                     <a

@@ -7,6 +7,7 @@ import {
   TextArea,
   TextInput,
 } from '@/components/admin/AdminField';
+import { CONTACT_INFO } from '@/data/contact';
 
 export default function ContactEditor({ data, onChange }) {
   const [subTab, setSubTab] = useState('info');
@@ -38,8 +39,20 @@ export default function ContactEditor({ data, onChange }) {
     );
   };
 
+  const savedSocials = data.info.socials || [];
+  const socialsList = [
+    ...savedSocials,
+    ...CONTACT_INFO.socials.filter(
+      (def) =>
+        !savedSocials.some(
+          (item) =>
+            String(item?.name || '').toLowerCase() === def.name.toLowerCase()
+        )
+    ),
+  ];
+
   const updateSocial = (idx, field, value) => {
-    const next = data.info.socials.map((s, i) =>
+    const next = socialsList.map((s, i) =>
       i === idx ? { ...s, [field]: value } : s
     );
     updateInfo('socials', next);
@@ -208,10 +221,10 @@ export default function ContactEditor({ data, onChange }) {
       {subTab === 'social' && (
         <SectionCard
           title="Media Sosial & Deskripsi Footer"
-          subtitle="Tautan Instagram, YouTube, Facebook, serta ringkasan di Footer"
+          subtitle="Tautan Instagram, YouTube, Facebook, TikTok, serta ringkasan di Footer"
         >
-          <div className="grid gap-4 md:grid-cols-3">
-            {data.info.socials.map((social, idx) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {socialsList.map((social, idx) => (
               <div
                 key={social.name || idx}
                 className="space-y-2.5 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
