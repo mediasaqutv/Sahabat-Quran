@@ -147,3 +147,20 @@ export function handleImageErrorWithDriveFallback(event, rawUrl) {
     img.src = fallback;
   }
 }
+
+export function getAlbumImages(item) {
+  if (!item) return [];
+  const list = [];
+  if (item.image && String(item.image).trim()) {
+    list.push(String(item.image).trim());
+  }
+  if (Array.isArray(item.images)) {
+    for (const raw of item.images) {
+      const cleaned = String(raw || '').trim();
+      if (cleaned && !list.includes(cleaned)) {
+        list.push(cleaned);
+      }
+    }
+  }
+  return list;
+}

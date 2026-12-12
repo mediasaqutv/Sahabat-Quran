@@ -12,6 +12,7 @@ import ParallaxHeader from '@/components/parallax/ParallaxHeader';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { formatWhatsAppDisplay } from '@/data/defaultContent';
 import ctaBg from '@/assets/images/cta-bg.jpg';
 
 export default function ContactPage() {
@@ -119,27 +120,39 @@ export default function ContactPage() {
                 </p>
 
                 <div className="mt-7 space-y-3.5">
-                  {(whatsappCard.programs || []).map((item, idx) => (
-                    <a
-                      key={item.label || idx}
-                      href={getWhatsAppUrl(item.label)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center justify-between gap-4 rounded-2xl border border-[#D5EBD7] bg-[#F9FDF9] p-4 transition-all hover:border-[#4FC359] hover:bg-[#EEF8EF]/70 hover:shadow-md hover:shadow-[#37853F]/8"
-                    >
-                      <div>
-                        <p className="text-sm font-bold text-slate-900 group-hover:text-[#37853F]">
-                          Daftar {item.label}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                          {item.detail}
-                        </p>
-                      </div>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-sm transition-transform group-hover:scale-105">
-                        <ArrowUpRight size={17} />
-                      </span>
-                    </a>
-                  ))}
+                  {(whatsappCard.programs || []).map((item, idx) => {
+                    const displayPhone =
+                      (item.whatsappDisplay || '').trim() ||
+                      formatWhatsAppDisplay(item.whatsappNumber);
+
+                    return (
+                      <a
+                        key={item.label || idx}
+                        href={getWhatsAppUrl(item.label, item.whatsappNumber)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex items-center justify-between gap-4 rounded-2xl border border-[#D5EBD7] bg-[#F9FDF9] p-4 transition-all hover:border-[#4FC359] hover:bg-[#EEF8EF]/70 hover:shadow-md hover:shadow-[#37853F]/8"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 group-hover:text-[#37853F]">
+                            Daftar {item.label}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-600">
+                            {item.detail}
+                          </p>
+                          {displayPhone && (
+                            <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#37853F]">
+                              <MessageCircle size={12} className="shrink-0" />
+                              {displayPhone}
+                            </p>
+                          )}
+                        </div>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#37853F] to-[#4FC359] text-white shadow-sm transition-transform group-hover:scale-105">
+                          <ArrowUpRight size={17} />
+                        </span>
+                      </a>
+                    );
+                  })}
                 </div>
 
                 <div className="mt-8 border-t border-[#EEF8EF] pt-7">

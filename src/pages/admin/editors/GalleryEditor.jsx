@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, Loader2, Plus, Tag, Trash2, X, Youtube } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Images,
+  Loader2,
+  Plus,
+  Star,
+  Tag,
+  Trash2,
+  X,
+  Youtube,
+} from 'lucide-react';
 import {
   CategorySelect,
   Field,
@@ -9,13 +21,20 @@ import {
   TextArea,
   TextInput,
 } from '@/components/admin/AdminField';
+import { useSiteContent } from '@/context/ContentContext';
 import { extractYouTubeId, fetchYouTubeMetaClient } from '@/data/galleryData';
 import { getTodayDateValue } from '@/utils/galleryDate';
+import {
+  handleImageErrorWithDriveFallback,
+  normalizeImageUrl,
+} from '@/utils/imageUrl';
 
 export default function GalleryEditor({ data, onChange }) {
+  const { deleteImageIfUnused } = useSiteContent();
   const [subTab, setSubTab] = useState('photos');
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [loadingVideoIds, setLoadingVideoIds] = useState({});
+  const [expandedAlbums, setExpandedAlbums] = useState({});
   const latestDataRef = useRef(data);
   const fetchedIdsRef = useRef({});
 
@@ -83,6 +102,7 @@ export default function GalleryEditor({ data, onChange }) {
           title: 'Foto Kegiatan Baru',
           description: '',
           image: '',
+          images: [],
         },
         ...data.photos,
       ],
@@ -90,10 +110,68 @@ export default function GalleryEditor({ data, onChange }) {
   };
 
   const removePhoto = (idx) => {
+    const target = data.photos[idx];
+    if (target?.image) deleteImageIfUnused(target.image);
+    if (Array.isArray(target?.images)) {
+      target.images.forEach((url) => {
+        if (url) deleteImageIfUnused(url);
+      });
+    }
     onChange({
       ...data,
       photos: data.photos.filter((_, i) => i !== idx),
     });
+  };
+
+  const toggleAlbumExpanded = (key) => {
+    setExpandedAlbums((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const addExtraPhoto = (photoIdx, albumKey) => {
+    const nextPhotos = data.photos.map((p, i) =>
+      i === photoIdx ? { ...p, images: [...(p.images || []), ''] } : p
+    );
+    onChange({ ...data, photos: nextPhotos });
+    setExpandedAlbums((prev) => ({ ...prev, [albumKey]: true }));
+  };
+
+  const updateExtraPhoto = (photoIdx, extraIdx, url) => {
+    const nextPhotos = data.photos.map((p, i) => {
+      if (i !== photoIdx) return p;
+      const nextImages = [...(p.images || [])];
+      nextImages[extraIdx] = url;
+      return { ...p, images: nextImages };
+    });
+    onChange({ ...data, photos: nextPhotos });
+  };
+
+  const removeExtraPhoto = (photoIdx, extraIdx) => {
+    const targetUrl = data.photos[photoIdx]?.images?.[extraIdx];
+    if (targetUrl) deleteImageIfUnused(targetUrl);
+    const nextPhotos = data.photos.map((p, i) => {
+      if (i !== photoIdx) return p;
+      return {
+        ...p,
+        images: (p.images || []).filter((_, j) => j !== extraIdx),
+      };
+    });
+    onChange({ ...data, photos: nextPhotos });
+  };
+
+  const promoteExtraPhotoToCover = (photoIdx, extraIdx) => {
+    const nextPhotos = data.photos.map((p, i) => {
+      if (i !== photoIdx) return p;
+      const nextImages = [...(p.images || [])];
+      const selected = nextImages[extraIdx];
+      if (!selected) return p;
+      nextImages[extraIdx] = p.image || '';
+      return {
+        ...p,
+        image: selected,
+        images: nextImages.filter(Boolean),
+      };
+    });
+    onChange({ ...data, photos: nextPhotos });
   };
 
   const updateYoutubeSection = (field, value) =>
@@ -210,83 +288,217 @@ export default function GalleryEditor({ data, onChange }) {
           }
         >
           <div className="grid gap-4 md:grid-cols-2">
-            {data.photos.map((photo, idx) => (
-              <div
-                key={photo.id || idx}
-                className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#B39644]">
-                    Foto #{idx + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(idx)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+            {data.photos.map((photo, idx) => {
+              const albumKey = photo.id || `photo-${idx}`;
+              const extraImages = Array.isArray(photo.images)
+                ? photo.images
+                : [];
+              const filledExtraCount = extraImages.filter(Boolean).length;
+              const totalAlbumCount =
+                (photo.image ? 1 : 0) + filledExtraCount;
+              const isAlbumOpen = Boolean(expandedAlbums[albumKey]);
+
+              return (
+                <div
+                  key={albumKey}
+                  className="space-y-3 rounded-xl border border-[#D5EBD7] bg-[#F9FDF9] p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#B39644]">
+                        Foto #{idx + 1}
+                      </span>
+                      {totalAlbumCount > 1 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF8EF] px-2 py-0.5 text-[10px] font-bold text-[#25612B]">
+                          <Images size={10} />
+                          {totalAlbumCount} Foto
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(idx)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      <Trash2 size={13} /> Hapus
+                    </button>
+                  </div>
+
+                  <ImageUploadField
+                    label={photo.title}
+                    folder="gallery"
+                    value={photo.image}
+                    onChange={(url) => updatePhoto(idx, 'image', url)}
+                  />
+
+                  {/* Album: Foto Tambahan di dalam 1 Kartu */}
+                  <div className="rounded-xl border border-[#D5EBD7] bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleAlbumExpanded(albumKey)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#25612B] hover:text-[#37853F] cursor-pointer"
+                      >
+                        <Images size={13} className="text-[#37853F]" />
+                        <span>
+                          Foto Tambahan Album ({extraImages.length})
+                        </span>
+                        {isAlbumOpen ? (
+                          <ChevronUp size={14} />
+                        ) : (
+                          <ChevronDown size={14} />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => addExtraPhoto(idx, albumKey)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#37853F]/25 bg-[#EEF8EF] px-2.5 py-1 text-[11px] font-semibold text-[#25612B] transition-colors hover:bg-[#37853F] hover:text-white cursor-pointer"
+                      >
+                        <Plus size={12} />
+                        Tambah Foto
+                      </button>
+                    </div>
+
+                    {/* Preview mini saat panel album tertutup */}
+                    {!isAlbumOpen && filledExtraCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleAlbumExpanded(albumKey)}
+                        className="mt-2 flex flex-wrap items-center gap-1.5 cursor-pointer"
+                        title="Klik untuk mengedit foto tambahan"
+                      >
+                        {extraImages.filter(Boolean).map((url, tIdx) => (
+                          <img
+                            key={tIdx}
+                            src={normalizeImageUrl(url, { width: 320 })}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            onError={(e) =>
+                              handleImageErrorWithDriveFallback(e, url)
+                            }
+                            className="h-9 w-12 rounded-md border border-[#D5EBD7] object-cover"
+                          />
+                        ))}
+                      </button>
+                    )}
+
+                    {/* Editor daftar foto tambahan saat dibuka */}
+                    {isAlbumOpen && (
+                      <div className="mt-3 space-y-3 border-t border-[#EEF8EF] pt-3">
+                        {extraImages.length === 0 ? (
+                          <p className="text-[11px] text-slate-500">
+                            Belum ada foto tambahan. Klik{' '}
+                            <strong>+ Tambah Foto</strong> untuk menambahkan
+                            beberapa foto dalam 1 kartu kegiatan ini.
+                          </p>
+                        ) : (
+                          extraImages.map((extraUrl, eIdx) => (
+                            <div
+                              key={eIdx}
+                              className="space-y-2 rounded-lg border border-[#E4F2E5] bg-[#F9FDF9] p-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-slate-600">
+                                  Foto Album #{eIdx + 2}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  {extraUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        promoteExtraPhotoToCover(idx, eIdx)
+                                      }
+                                      title="Jadikan foto utama / sampul kartu"
+                                      className="inline-flex items-center gap-1 rounded-md border border-[#D0B566]/60 bg-[#FBF7EC] px-2 py-0.5 text-[10px] font-semibold text-[#8E732B] hover:bg-[#D0B566] hover:text-white cursor-pointer"
+                                    >
+                                      <Star size={10} />
+                                      Jadikan Sampul
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeExtraPhoto(idx, eIdx)}
+                                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                                  >
+                                    <Trash2 size={11} />
+                                    Hapus
+                                  </button>
+                                </div>
+                              </div>
+
+                              <ImageUploadField
+                                label={`${photo.title} #${eIdx + 2}`}
+                                folder="gallery"
+                                value={extraUrl}
+                                onChange={(url) =>
+                                  updateExtraPhoto(idx, eIdx, url)
+                                }
+                              />
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <Field
+                    label="Judul Foto"
+                    autoGen={{
+                      fieldType: 'title',
+                      currentValue: photo.title,
+                      context: photo.category,
+                      onResult: (val) => updatePhoto(idx, 'title', val),
+                    }}
                   >
-                    <Trash2 size={13} /> Hapus
-                  </button>
-                </div>
-
-                <ImageUploadField
-                  label={photo.title}
-                  folder="gallery"
-                  value={photo.image}
-                  onChange={(url) => updatePhoto(idx, 'image', url)}
-                />
-
-                <Field
-                  label="Judul Foto"
-                  autoGen={{
-                    fieldType: 'title',
-                    currentValue: photo.title,
-                    context: photo.category,
-                    onResult: (val) => updatePhoto(idx, 'title', val),
-                  }}
-                >
-                  <TextInput
-                    value={photo.title}
-                    onChange={(e) =>
-                      updatePhoto(idx, 'title', e.target.value)
-                    }
-                  />
-                </Field>
-
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <Field label="Kategori">
-                    <CategorySelect
-                      value={photo.category}
-                      options={selectableCategories}
-                      onChange={(val) => updatePhoto(idx, 'category', val, val)}
-                    />
-                  </Field>
-                  <Field label="Tanggal Foto">
                     <TextInput
-                      type="date"
-                      value={photo.date || ''}
-                      onChange={(e) => updatePhoto(idx, 'date', e.target.value)}
+                      value={photo.title}
+                      onChange={(e) =>
+                        updatePhoto(idx, 'title', e.target.value)
+                      }
+                    />
+                  </Field>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <Field label="Kategori">
+                      <CategorySelect
+                        value={photo.category}
+                        options={selectableCategories}
+                        onChange={(val) =>
+                          updatePhoto(idx, 'category', val, val)
+                        }
+                      />
+                    </Field>
+                    <Field label="Tanggal Foto">
+                      <TextInput
+                        type="date"
+                        value={photo.date || ''}
+                        onChange={(e) =>
+                          updatePhoto(idx, 'date', e.target.value)
+                        }
+                      />
+                    </Field>
+                  </div>
+
+                  <Field
+                    label="Keterangan Singkat"
+                    autoGen={{
+                      fieldType: 'short_description',
+                      currentValue: photo.description,
+                      context: `${photo.title} (${photo.category})`,
+                      onResult: (val) => updatePhoto(idx, 'description', val),
+                    }}
+                  >
+                    <TextInput
+                      value={photo.description}
+                      onChange={(e) =>
+                        updatePhoto(idx, 'description', e.target.value)
+                      }
                     />
                   </Field>
                 </div>
-
-                <Field
-                  label="Keterangan Singkat"
-                  autoGen={{
-                    fieldType: 'short_description',
-                    currentValue: photo.description,
-                    context: `${photo.title} (${photo.category})`,
-                    onResult: (val) => updatePhoto(idx, 'description', val),
-                  }}
-                >
-                  <TextInput
-                    value={photo.description}
-                    onChange={(e) =>
-                      updatePhoto(idx, 'description', e.target.value)
-                    }
-                  />
-                </Field>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}

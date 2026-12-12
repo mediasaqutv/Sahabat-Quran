@@ -61,7 +61,12 @@ export default function ContactEditor({ data, onChange }) {
   const addWaProgram = () => {
     updateWaCard('programs', [
       ...(data.whatsappCard.programs || []),
-      { label: 'Program Baru', detail: 'Info pendaftaran & jadwal belajar' },
+      {
+        label: 'Program Baru',
+        detail: 'Info pendaftaran & jadwal belajar',
+        whatsappNumber: '',
+        whatsappDisplay: '',
+      },
     ]);
   };
 
@@ -363,6 +368,27 @@ export default function ContactEditor({ data, onChange }) {
                     onChange={(e) =>
                       updateWaProgram(idx, 'detail', e.target.value)
                     }
+                  />
+                </Field>
+                <Field
+                  label="Nomor WA Khusus Program"
+                  hint="Kosongkan untuk ikut nomor WA utama (boleh ketik 08... atau 628...)"
+                >
+                  <TextInput
+                    value={prog.whatsappNumber || ''}
+                    onChange={(e) =>
+                      updateWaProgram(idx, 'whatsappNumber', e.target.value)
+                    }
+                    placeholder="Contoh: 082167003623"
+                  />
+                </Field>
+                <Field label="Tampilan Nomor WA (Opsional)">
+                  <TextInput
+                    value={prog.whatsappDisplay || ''}
+                    onChange={(e) =>
+                      updateWaProgram(idx, 'whatsappDisplay', e.target.value)
+                    }
+                    placeholder="Otomatis diformat jika kosong"
                   />
                 </Field>
               </div>

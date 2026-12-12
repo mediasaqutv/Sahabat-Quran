@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Expand,
+  Images,
   Play,
   RotateCcw,
   Search,
@@ -27,6 +28,7 @@ import {
 import { useSiteContent } from '@/context/ContentContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
+  getAlbumImages,
   handleImageErrorWithDriveFallback,
   normalizeImageUrl,
 } from '@/utils/imageUrl';
@@ -82,6 +84,7 @@ export default function GalleryPage() {
   const [photoSlidePage, setPhotoSlidePage] = useState(0);
   const [isGalleryPaused, setIsGalleryPaused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [lightboxAlbumIdx, setLightboxAlbumIdx] = useState(0);
 
   const [activeVideoCategory, setActiveVideoCategory] = useState('Semua');
   const [videoSort, setVideoSort] = useState('newest');
@@ -89,6 +92,7 @@ export default function GalleryPage() {
 
   const catScrollRef = useRef(null);
   const galleryTouchStartX = useRef(null);
+  const lightboxTouchStartX = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
@@ -327,22 +331,64 @@ export default function GalleryPage() {
 
   const isLightboxOpen =
     lightboxIndex !== null && filteredItems[lightboxIndex] !== undefined;
+  const currentItem = isLightboxOpen ? filteredItems[lightboxIndex] : null;
+  const currentAlbumImages = currentItem ? getAlbumImages(currentItem) : [];
+  const hasMultipleAlbumPhotos = currentAlbumImages.length > 1;
+  const safeAlbumIdx = Math.min(
+    lightboxAlbumIdx,
+    Math.max(0, currentAlbumImages.length - 1)
+  );
+  const activeLightboxImage =
+    currentAlbumImages[safeAlbumIdx] || currentItem?.image || '';
 
-  const openLightbox = (index) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
+  const openLightbox = (index) => {
+    setLightboxIndex(index);
+    setLightboxAlbumIdx(0);
+  };
+  const closeLightbox = () => {
+    setLightboxIndex(null);
+    setLightboxAlbumIdx(0);
+  };
 
   const showPrev = () => {
+    if (hasMultipleAlbumPhotos) {
+      setLightboxAlbumIdx(
+        (prev) =>
+          (prev - 1 + currentAlbumImages.length) % currentAlbumImages.length
+      );
+      return;
+    }
     setLightboxIndex((prev) =>
       prev === null
         ? null
         : (prev - 1 + filteredItems.length) % filteredItems.length
     );
+    setLightboxAlbumIdx(0);
   };
 
   const showNext = () => {
+    if (hasMultipleAlbumPhotos) {
+      setLightboxAlbumIdx((prev) => (prev + 1) % currentAlbumImages.length);
+      return;
+    }
     setLightboxIndex((prev) =>
       prev === null ? null : (prev + 1) % filteredItems.length
     );
+    setLightboxAlbumIdx(0);
+  };
+
+  const handleLightboxTouchStart = (event) => {
+    lightboxTouchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleLightboxTouchEnd = (event) => {
+    if (lightboxTouchStartX.current === null) return;
+    const endX =
+      event.changedTouches[0]?.clientX ?? lightboxTouchStartX.current;
+    const delta = endX - lightboxTouchStartX.current;
+    lightboxTouchStartX.current = null;
+    if (delta > 45) showPrev();
+    else if (delta < -45) showNext();
   };
 
   useEffect(() => {
@@ -361,9 +407,12 @@ export default function GalleryPage() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isLightboxOpen, filteredItems.length]);
-
-  const currentItem = isLightboxOpen ? filteredItems[lightboxIndex] : null;
+  }, [
+    isLightboxOpen,
+    filteredItems.length,
+    hasMultipleAlbumPhotos,
+    currentAlbumImages.length,
+  ]);
 
   return (
     <>
@@ -601,6 +650,10 @@ export default function GalleryPage() {
                     >
                       {slideItems.map((item, localIdx) => {
                         const globalIdx = pageIdx * photosPerSlide + localIdx;
+                        const albumImages = getAlbumImages(item);
+                        const coverImage = albumImages[0] || item.image;
+                        const photoCount = albumImages.length;
+
                         return (
                           <figure
                             key={item.id || globalIdx}
@@ -614,14 +667,14 @@ export default function GalleryPage() {
                             >
                               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EEF8EF]">
                                 <img
-                                  src={normalizeImageUrl(item.image)}
+                                  src={normalizeImageUrl(coverImage)}
                                   alt={item.title}
                                   loading="lazy"
                                   referrerPolicy="no-referrer"
                                   onError={(event) =>
                                     handleImageErrorWithDriveFallback(
                                       event,
-                                      item.image
+                                      coverImage
                                     )
                                   }
                                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-108"
@@ -631,6 +684,16 @@ export default function GalleryPage() {
                                 <span className="absolute top-2.5 left-2.5 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md sm:top-3.5 sm:left-3.5 sm:px-3 sm:py-1 sm:text-[11px]">
                                   {item.category}
                                 </span>
+
+                                {photoCount > 1 && (
+                                  <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/30 bg-[#102913]/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md sm:top-3.5 sm:right-3.5 sm:px-2.5 sm:py-1 sm:text-[11px]">
+                                    <Images
+                                      size={11}
+                                      className="text-[#D0B566]"
+                                    />
+                                    {photoCount} Foto
+                                  </span>
+                                )}
 
                                 <span className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 sm:h-9 sm:w-9">
                                   <Expand size={15} />
@@ -917,7 +980,7 @@ export default function GalleryPage() {
               <X size={20} />
             </button>
 
-            {filteredItems.length > 1 && (
+            {(hasMultipleAlbumPhotos || filteredItems.length > 1) && (
               <>
                 <button
                   type="button"
@@ -946,21 +1009,61 @@ export default function GalleryPage() {
 
             <div
               onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D0B566]/45 bg-white shadow-2xl sm:rounded-3xl"
+              className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D0B566]/45 bg-white shadow-2xl sm:rounded-3xl"
             >
-              <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0D2110]">
+              <div
+                onTouchStart={handleLightboxTouchStart}
+                onTouchEnd={handleLightboxTouchEnd}
+                className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0D2110]"
+              >
                 <img
-                  src={normalizeImageUrl(currentItem.image)}
-                  alt={currentItem.title}
+                  key={activeLightboxImage}
+                  src={normalizeImageUrl(activeLightboxImage)}
+                  alt={`${currentItem.title}${hasMultipleAlbumPhotos ? ` (${safeAlbumIdx + 1}/${currentAlbumImages.length})` : ''}`}
                   referrerPolicy="no-referrer"
                   onError={(event) =>
-                    handleImageErrorWithDriveFallback(event, currentItem.image)
+                    handleImageErrorWithDriveFallback(
+                      event,
+                      activeLightboxImage
+                    )
                   }
-                  className="max-h-[62dvh] w-full object-contain sm:max-h-[68dvh]"
+                  className="max-h-[56dvh] w-full object-contain sm:max-h-[62dvh]"
                 />
               </div>
 
-              <div className="flex flex-col justify-between gap-3 border-t border-[#EEF8EF] bg-white p-4 sm:flex-row sm:items-center sm:p-6">
+              {/* Strip Thumbnail Album jika kartu memiliki lebih dari 1 foto */}
+              {hasMultipleAlbumPhotos && (
+                <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-white/10 bg-[#102913] px-4 py-2.5">
+                  {currentAlbumImages.map((imgUrl, idx) => {
+                    const isCurrent = idx === safeAlbumIdx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setLightboxAlbumIdx(idx)}
+                        aria-label={`Lihat foto ke-${idx + 1} di album ini`}
+                        className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'border-[#D0B566] opacity-100 ring-2 ring-[#D0B566]/40'
+                            : 'border-transparent opacity-60 hover:opacity-95'
+                        }`}
+                      >
+                        <img
+                          src={normalizeImageUrl(imgUrl, { width: 320 })}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          onError={(event) =>
+                            handleImageErrorWithDriveFallback(event, imgUrl)
+                          }
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-col justify-between gap-3 border-t border-[#EEF8EF] bg-white p-4 sm:flex-row sm:items-center sm:p-5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-bold tracking-[0.18em] text-[#B39644] uppercase">
@@ -982,7 +1085,7 @@ export default function GalleryPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-                  {filteredItems.length > 1 && (
+                  {(hasMultipleAlbumPhotos || filteredItems.length > 1) && (
                     <div className="flex items-center gap-1.5 md:hidden">
                       <button
                         type="button"
@@ -1003,7 +1106,9 @@ export default function GalleryPage() {
                     </div>
                   )}
                   <span className="rounded-full bg-[#EEF8EF] px-3.5 py-1 text-xs font-bold text-[#37853F]">
-                    {lightboxIndex + 1} / {filteredItems.length}
+                    {hasMultipleAlbumPhotos
+                      ? `Foto ${safeAlbumIdx + 1} / ${currentAlbumImages.length}`
+                      : `${lightboxIndex + 1} / ${filteredItems.length}`}
                   </span>
                 </div>
               </div>

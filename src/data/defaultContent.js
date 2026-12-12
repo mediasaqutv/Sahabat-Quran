@@ -147,15 +147,21 @@ export const DEFAULT_SITE_CONTENT = {
         {
           label: 'Tahsin Anak-Anak & Dewasa',
           detail: 'Info jadwal kelas anak, kelas dewasa & pemetaan bacaan',
+          whatsappNumber: '',
+          whatsappDisplay: '',
         },
         {
           label: 'Pesantren Tahfizh',
           detail: 'Info kuota santri, syarat masuk & kegiatan pesantren',
+          whatsappNumber: '',
+          whatsappDisplay: '',
         },
         {
           label: 'PKBM Paket A, B & C',
           detail:
             'Info kesetaraan setara SD, SMP & SMA beserta berkas pendaftaran',
+          whatsappNumber: '',
+          whatsappDisplay: '',
         },
       ],
     },
@@ -175,11 +181,34 @@ export const DEFAULT_SITE_CONTENT = {
   },
 };
 
+export function normalizeWhatsAppNumber(rawNumber = '') {
+  const digits = String(rawNumber || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    return `62${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+export function formatWhatsAppDisplay(rawNumber = '') {
+  const normalized = normalizeWhatsAppNumber(rawNumber);
+  if (!normalized) return '';
+  if (normalized.startsWith('62') && normalized.length >= 10) {
+    const rest = normalized.slice(2);
+    const p1 = rest.slice(0, 3);
+    const p2 = rest.slice(3, 7);
+    const p3 = rest.slice(7);
+    return `+62 ${p1}-${p2}${p3 ? `-${p3}` : ''}`;
+  }
+  return `+${normalized}`;
+}
+
 export function buildWhatsAppLink(whatsappNumber, program) {
   const message = program
     ? `Assalamu'alaikum Admin Sahabat Qur'an, saya ingin mendaftar dan menanyakan informasi mengenai program ${program}.`
     : `Assalamu'alaikum Admin Sahabat Qur'an, saya ingin mendaftar dan berkonsultasi mengenai program pendidikan di Sahabat Qur'an.`;
 
-  const cleanNumber = (whatsappNumber || '6282167003623').replace(/[^0-9]/g, '');
+  const cleanNumber =
+    normalizeWhatsAppNumber(whatsappNumber) || '6282167003623';
   return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
 }

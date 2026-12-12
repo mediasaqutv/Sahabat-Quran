@@ -6,6 +6,7 @@ import ParallaxLayer from '@/components/parallax/ParallaxLayer';
 import RevealOnScroll from '@/components/parallax/RevealOnScroll';
 import { useSiteContent } from '@/context/ContentContext';
 import {
+  getAlbumImages,
   handleImageErrorWithDriveFallback,
   normalizeImageUrl,
 } from '@/utils/imageUrl';
@@ -29,8 +30,12 @@ export default function GalleryPreviewSection() {
     previewText.bottomButtonText || 'Jelajahi Halaman Galeri';
 
   const allPhotos = sortGalleryPhotos(
-    (gallery.photos || []).filter((item) => item?.image),
+    (gallery.photos || []).filter((item) => getAlbumImages(item).length > 0),
     'newest'
+  );
+  const totalPhotosCount = allPhotos.reduce(
+    (sum, item) => sum + getAlbumImages(item).length,
+    0
   );
   const videoCount = (gallery.videos || []).length;
 
@@ -176,6 +181,7 @@ export default function GalleryPreviewSection() {
           {previewPhotos.map((item, idx) => {
             const isLastWithMore =
               idx === previewPhotos.length - 1 && remainingCount > 0;
+            const albumCount = getAlbumImages(item).length;
 
             return (
               <RevealOnScroll key={item.id || idx} delay={(idx % 3) * 80}>
@@ -186,12 +192,15 @@ export default function GalleryPreviewSection() {
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EEF8EF]">
                     <img
-                      src={normalizeImageUrl(item.image)}
+                      src={normalizeImageUrl(getAlbumImages(item)[0])}
                       alt={item.title}
                       loading="lazy"
                       referrerPolicy="no-referrer"
                       onError={(event) =>
-                        handleImageErrorWithDriveFallback(event, item.image)
+                        handleImageErrorWithDriveFallback(
+                          event,
+                          getAlbumImages(item)[0]
+                        )
                       }
                       className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-108"
                     />
@@ -205,12 +214,20 @@ export default function GalleryPreviewSection() {
                       }`}
                     />
 
-                    {/* Badge Kategori */}
-                    {item.category && (
-                      <span className="absolute top-3.5 left-3.5 rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                        {item.category}
-                      </span>
-                    )}
+                    {/* Badge Kategori + Jumlah Foto Album */}
+                    <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
+                      {item.category && (
+                        <span className="rounded-full border border-[#D0B566]/65 bg-[#25612B]/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                          {item.category}
+                        </span>
+                      )}
+                      {albumCount > 1 && !isLastWithMore && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-[#102913]/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md">
+                          <Images size={11} className="text-[#D0B566]" />
+                          {albumCount}
+                        </span>
+                      )}
+                    </div>
 
                     {/* Ikon Panah Hook di Pojok Kanan Atas */}
                     <span className="absolute top-3.5 right-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white backdrop-blur-md transition-all duration-300 group-hover:border-[#D0B566] group-hover:bg-[#D0B566] group-hover:text-[#1D3B1F]">
@@ -256,7 +273,7 @@ export default function GalleryPreviewSection() {
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start sm:gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF8EF] px-3 py-1 text-xs font-bold text-[#25612B]">
                 <Images size={13} className="text-[#37853F]" />
-                {allPhotos.length} Foto
+                {totalPhotosCount} Foto
               </span>
               {videoCount > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF7EC] px-3 py-1 text-xs font-bold text-[#8E732B]">

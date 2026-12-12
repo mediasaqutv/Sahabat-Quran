@@ -240,9 +240,38 @@ export function ContentProvider({ children }) {
   }, []);
 
   const getWhatsAppUrl = useCallback(
-    (program) =>
-      buildWhatsAppLink(content.contact?.info?.whatsappNumber, program),
-    [content.contact?.info?.whatsappNumber]
+    (program, customNumber) => {
+      const explicitNumber = String(customNumber || '').trim();
+      if (explicitNumber) {
+        return buildWhatsAppLink(explicitNumber, program);
+      }
+
+      if (program) {
+        const needle = String(program).toLowerCase();
+        const waPrograms = content.contact?.whatsappCard?.programs || [];
+        const matched = waPrograms.find((item) => {
+          if (!String(item?.whatsappNumber || '').trim()) return false;
+          const lbl = String(item?.label || '').toLowerCase();
+          return (
+            lbl === needle ||
+            lbl.includes(needle) ||
+            needle.includes(lbl) ||
+            (needle.includes('tahsin') && lbl.includes('tahsin')) ||
+            (needle.includes('tahfizh') && lbl.includes('tahfizh')) ||
+            (needle.includes('pkbm') && lbl.includes('pkbm'))
+          );
+        });
+        if (matched?.whatsappNumber) {
+          return buildWhatsAppLink(matched.whatsappNumber, program);
+        }
+      }
+
+      return buildWhatsAppLink(content.contact?.info?.whatsappNumber, program);
+    },
+    [
+      content.contact?.info?.whatsappNumber,
+      content.contact?.whatsappCard?.programs,
+    ]
   );
 
   return (
